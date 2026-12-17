@@ -93,6 +93,8 @@ export async function resolveViewer(req: Request, env: Env, fetcher: Fetcher = f
     if (!cookie) return NOT_OFFICER;
     try {
       const r = await fetcher(env.LYPORP_ME_URL, { headers: { Cookie: cookie, Accept: 'application/json' }, signal: AbortSignal.timeout(3000), redirect: 'manual' });
+      // A logged-out visitor can get 401/403 from the Lyporp session check: that is simply not an officer.
+      if (r.status === 401 || r.status === 403) return NOT_OFFICER;
       if (!r.ok) return FAILED;
       const data = (await r.json()) as { user?: { officer?: boolean; display?: string } | null };
       return data.user?.officer === true ? { officer: true, who: data.user.display || 'officer' } : NOT_OFFICER;

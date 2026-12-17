@@ -22,6 +22,14 @@ describe('lyporp mode', () => {
     expect(await resolveViewer(req(), base, f as any)).toEqual({ officer: false, who: null });
     expect(f).not.toHaveBeenCalled();
   });
+  test.each([401, 403])('logged-out visitor answered %i is not an officer, not a failure', async (status) => {
+    expect(await resolveViewer(req({ Cookie: 'sid=1' }), base, async () => json({ error: 'nope' }, status))).toEqual({ officer: false, who: null });
+  });
+  test('302 and 500 from the sign-in check still fail closed', async () => {
+    for (const f of [async () => new Response(null, { status: 302, headers: { Location: 'https://x' } }), async () => json({ error: 'boom' }, 500)]) {
+      expect(await resolveViewer(req({ Cookie: 'sid=1' }), base, f)).toEqual({ officer: false, who: null, authError: 'Sign-in check failed' });
+    }
+  });
   test('failures fail closed with authError', async () => {
     for (const f of [async () => json({ error: 'down' }, 502), async () => new Response('<html>'), async () => { throw new Error('net'); }]) {
       expect(await resolveViewer(req({ Cookie: 'sid=1' }), base, f as any)).toEqual({ officer: false, who: null, authError: 'Sign-in check failed' });
