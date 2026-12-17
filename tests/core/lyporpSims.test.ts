@@ -51,3 +51,23 @@ test('records an error when the metric is missing', () => {
   expect(r.results[0]!.metric).toBe('dps');
   expect(r.errors[0]).toMatch(/metric/);
 });
+
+const chipItem = (id: number, name: string, chipCls: string, chipText: string, src: string) =>
+  `<details class="ls-item"><summary><span class="ls-name">${name}</span><span class="ls-v"><span class="ls-d ls-up">+10.0<small>worth in best gear</small></span><span class="ls-chip ls-${chipCls}">${chipText}</span></span><span class="ls-src">${src}</span></summary><div class="ls-det"><p><b>Hands · plate</b>, item level 60. <a href="https://www.wowhead.com/forever/item=${id}">Open on Wowhead</a></p></div></details>`;
+
+test('skips crafted items (craft, pod chips) without errors', () => {
+  const page = `<span class="ls-big">+500 DPS</span>` +
+    chipItem(1001, 'Test Drop', 'need', 'Need', 'Boss · Raid') +
+    chipItem(1002, 'Test Crafted Gauntlets', 'craft', 'Craft it', 'Crafted') +
+    chipItem(1003, 'Test Crafted Pants', 'pod', 'With Seed Pod', 'Crafted');
+  const r = parseLyporpHtml(page, 'test');
+  expect(r.errors).toEqual([]);
+  expect(r.results.map((x) => x.itemId)).toEqual([1001]);
+});
+
+test('an unknown chip still produces an error', () => {
+  const page = `<span class="ls-big">+500 DPS</span>` + chipItem(1001, 'Test Drop', 'need', 'Need', 'Boss · Raid') + chipItem(1004, 'X', 'wat', 'Wat', 'Boss · Raid');
+  const r = parseLyporpHtml(page, 'test');
+  expect(r.errors).toHaveLength(1);
+  expect(r.results.map((x) => x.itemId)).toEqual([1001]);
+});

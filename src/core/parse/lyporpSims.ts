@@ -8,6 +8,8 @@ export interface SimItemInfo {
 export interface ParsedSims { results: SimResult[]; itemInfo: SimItemInfo[]; errors: string[] }
 
 const CHIP: Record<string, Rating> = { need: 'need', maybe: 'if_free', pass: 'pass' };
+// Crafted pieces ("Craft it", "With Seed Pod") are not raid drops, so there is nothing to council. Skip them silently.
+const NOT_A_DROP = new Set(['craft', 'pod']);
 
 function decode(s: string): string {
   return s
@@ -45,6 +47,7 @@ export function parseLyporpHtml(html: string, simProfile: string): ParsedSims {
     const name = /<span class="ls-name">([^<]*)<\/span>/.exec(b)?.[1];
     const gain = Number(/<span class="ls-d[^"]*">\s*([+-]?[\d.]+)/.exec(b)?.[1]);
     const chip = /ls-chip ls-(\w+)/.exec(b)?.[1];
+    if (chip && NOT_A_DROP.has(chip)) return;
     const rating = chip ? CHIP[chip] : undefined;
     if (!id || !name || !rating || !Number.isFinite(gain)) { out.errors.push(`${simProfile}: item block ${i + 1} could not be read`); return; }
     if (seen.has(id)) return;
