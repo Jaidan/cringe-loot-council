@@ -46,7 +46,7 @@
     {
       "id": 5,
       "subject": "Task 5: Demand and contested scoring",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Compute each raider's demand for an item, the item's contested score, the suggestion (contested / borderline / uncontested), the effective contested state, the \"needs discussion\" flag, and the per-item want list.\n\n**Files:**\n- Create: `src/core/score.ts`, `tests/core/score.test.ts`\n\n**Acceptance Criteria:**\n- [ ] demand = max(sim weight, wishlist weight); off-spec always `wlOffspec`; rank 1-3 / 4-10 / 11+ map to wlTop / wlMid / wlLow\n- [ ] A raider who received the item, or is inactive, adds no demand\n- [ ] For a token, a raider's demand is the max over the token id and each `tokenFor` piece id\n- [ ] Suggestion thresholds: score \u2265 contestedAt \u2192 contested; \u2264 uncontestedAt \u2192 uncontested; else borderline. Effective contested: decision yes/no wins; auto \u2192 yes only when the suggestion is contested\n- [ ] needsDiscussion is true when an active, not-received raider has sim need/if_free and no wishlist entry, or a wishlist entry and sim pass\n\n**Verify:** `npm run test:core -- score` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 5: Demand and contested scoring\".\n\n```json:metadata\n{\"files\": [\"src/core/score.ts\", \"tests/core/score.test.ts\"], \"verifyCommand\": \"`npm run test:core -- score` \\u2192 all pass\", \"acceptanceCriteria\": [\"demand = max(sim weight, wishlist weight); off-spec always `wlOffspec`; rank 1-3 / 4-10 / 11+ map to wlTop / wlMid / wlLow\", \"A raider who received the item, or is inactive, adds no demand\", \"For a token, a raider's demand is the max over the token id and each `tokenFor` piece id\", \"Suggestion thresholds: score \\u2265 contestedAt \\u2192 contested; \\u2264 uncontestedAt \\u2192 uncontested; else borderline. Effective contested: decision yes/no wins; auto \\u2192 yes only when the suggestion is contested\", \"needsDiscussion is true when an active, not-received raider has sim need/if_free and no wishlist entry, or a wishlist entry and sim pass\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1
@@ -55,7 +55,7 @@
     {
       "id": 6,
       "subject": "Task 6: Effective positions and fairness",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Convert between stored order rows and groups, compute effective (re-ranked) orders, and compute every raider's fairness score, the roster average, outliers, and what-if deltas.\n\n**Files:**\n- Create: `src/core/positions.ts`, `src/core/fairness.ts`, `tests/core/positions.test.ts`, `tests/core/fairness.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `entriesFromGroups([[A,B],[C]])` stores positions 1,1,3 (competition ranking); `groupsFromEntries` reverses it\n- [ ] `effectiveOrder` drops received, inactive and unknown raiders and re-ranks; old #2 becomes #1 once #1 has received\n- [ ] Position value = contention weight \u00d7 position weight; a tie spanning k..m averages those weights; contention weight = clamp(score / contestedAt, weightFloor, weightCap)\n- [ ] Received items add `pos1 \u00d7 awardWeight`; only contested items with orders contribute positions\n- [ ] Ahead = score > aheadAt \u00d7 average; behind = score < behindAt \u00d7 average; average over active raiders\n- [ ] `whatIf` returns only raiders whose score changes, with before and after\n\n**Verify:** `npm run test:core -- positions fairness` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 6: Effective positions and fairness\".\n\n```json:metadata\n{\"files\": [\"src/core/positions.ts\", \"src/core/fairness.ts\", \"tests/core/positions.test.ts\", \"tests/core/fairness.test.ts\"], \"verifyCommand\": \"`npm run test:core -- positions fairness` \\u2192 all pass\", \"acceptanceCriteria\": [\"`entriesFromGroups([[A,B],[C]])` stores positions 1,1,3 (competition ranking); `groupsFromEntries` reverses it\", \"`effectiveOrder` drops received, inactive and unknown raiders and re-ranks; old #2 becomes #1 once #1 has received\", \"Position value = contention weight \\u00d7 position weight; a tie spanning k..m averages those weights; contention weight = clamp(score / contestedAt, weightFloor, weightCap)\", \"Received items add `pos1 \\u00d7 awardWeight`; only contested items with orders contribute positions\", \"Ahead = score > aheadAt \\u00d7 average; behind = score < behindAt \\u00d7 average; average over active raiders\", \"`whatIf` returns only raiders whose score changes, with before and after\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         5
@@ -64,7 +64,7 @@
     {
       "id": 7,
       "subject": "Task 7: Suggested starting order",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Produce a starting loot order for a contested item: raiders with demand, sorted by demand (high), fairness score (low), sim gain (high), then name.\n\n**Files:**\n- Create: `src/core/suggest.ts`, `tests/core/suggest.test.ts`\n\n**Acceptance Criteria:**\n- [ ] Only active, not-received raiders with demand > 0 appear, one per group (no ties)\n- [ ] Equal demand breaks by lower fairness score first, then higher sim gain, then name\n\n**Verify:** `npm run test:core -- suggest` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 7: Suggested starting order\".\n\n```json:metadata\n{\"files\": [\"src/core/suggest.ts\", \"tests/core/suggest.test.ts\"], \"verifyCommand\": \"`npm run test:core -- suggest` \\u2192 all pass\", \"acceptanceCriteria\": [\"Only active, not-received raiders with demand > 0 appear, one per group (no ties)\", \"Equal demand breaks by lower fairness score first, then higher sim gain, then name\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         6
@@ -73,7 +73,7 @@
     {
       "id": 8,
       "subject": "Task 8: Exports (Gargul, TMB checklist, sheet CSV)",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Produce the Gargul prio import text, the TMB change checklist (with tick state), and the two sheet CSVs.\n\n**Files:**\n- Create: `src/core/export/gargul.ts`, `src/core/export/tmbChecklist.ts`, `src/core/export/sheetCsv.ts`, `tests/core/exports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] Gargul: one line per effectively contested item with a non-empty effective order, sorted by item id, `itemID,a,b|c,d`; received and inactive raiders left out; first line matches `^[0-9]+,`\n- [ ] Checklist compares effective positions with TMB prios that are not marked received: `add` (in ours only), `move` (both, different position), `remove` (theirs only, or item not contested); each step carries `ticked` from stored ticks\n- [ ] Sheet: `items.csv` header `Boss,Item,Highly Contested` with TRUE/FALSE for every item of the configured raid; `priority.csv` rows `Item,<group1>,<group2>...` with ties joined by `|`\n\n**Verify:** `npm run test:core -- exports` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 8: Exports (Gargul, TMB checklist, sheet CSV)\".\n\n```json:metadata\n{\"files\": [\"src/core/export/gargul.ts\", \"src/core/export/tmbChecklist.ts\", \"src/core/export/sheetCsv.ts\", \"tests/core/exports.test.ts\"], \"verifyCommand\": \"`npm run test:core -- exports` \\u2192 all pass\", \"acceptanceCriteria\": [\"Gargul: one line per effectively contested item with a non-empty effective order, sorted by item id, `itemID,a,b|c,d`; received and inactive raiders left out; first line matches `^[0-9]+,`\", \"Checklist compares effective positions with TMB prios that are not marked received: `add` (in ours only), `move` (both, different position), `remove` (theirs only, or item not contested); each step carries `ticked` from stored ticks\", \"Sheet: `items.csv` header `Boss,Item,Highly Contested` with TRUE/FALSE for every item of the configured raid; `priority.csv` rows `Item,<group1>,<group2>...` with ties joined by `|`\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         6
@@ -211,5 +211,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-17T06:20:40.730126+00:00"
+  "lastUpdated": "2026-12-17T06:23:51.602202+00:00"
 }
