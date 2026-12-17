@@ -22,7 +22,9 @@
     e.preventDefault();
     try { await api.login(loginName, loginPass); showLogin = false; await store.load(); } catch (err) { store.say((err as Error).message); }
   }
-  async function logout() { await api.logout(); await store.load(); }
+  async function logout() {
+    try { await api.logout(); await store.load(); } catch (err) { store.say((err as Error).message); }
+  }
   const lyporpLogin = () => `${store.me.loginUrl}?next=${encodeURIComponent(location.pathname + location.hash)}`;
 </script>
 

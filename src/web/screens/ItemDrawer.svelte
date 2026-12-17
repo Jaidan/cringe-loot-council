@@ -13,12 +13,19 @@
   const sugg = $derived(suggestion(ix, item));
   const wanters = $derived(wants(ix, item));
   let note = $state('');
-  $effect(() => { note = decision?.note ?? ''; });
+  // Only follow the saved note when it changes (or after a conflict), not on every reload, so typing is never overwritten.
+  let lastSavedNote: string | null = null;
+  let lastConflicts = -1;
+  $effect(() => {
+    const saved = decision?.note ?? '';
+    const c = store.conflicts;
+    if (saved !== lastSavedNote || c !== lastConflicts) { note = saved; lastSavedNote = saved; lastConflicts = c; }
+  });
 
   const LABEL = { need: 'Need', if_free: 'If free', pass: 'Pass' } as const;
   const OPTIONS: [Contested, string][] = [['yes', 'Contested'], ['no', 'Not contested'], ['auto', 'Auto']];
-  const setContested = (c: Contested) => store.saveDecision(itemId, c, decision?.note ?? null);
-  const saveNote = () => { if ((decision?.note ?? '') !== note) store.saveDecision(itemId, contested, note || null); };
+  const setContested = (c: Contested) => store.saveDecision(itemId, { contested: c });
+  const saveNote = () => { if ((decision?.note ?? '') !== note) store.saveDecision(itemId, { note: note || null }); };
   const header = $derived([item.boss, [item.slot, item.armorType].filter(Boolean).join(' · '), item.ilvl ? `ilvl ${item.ilvl}` : ''].filter(Boolean).join(' · '));
 </script>
 
@@ -27,11 +34,15 @@
   <h2 class="item-name" style="font-size:22px;margin:4px 0 12px">{item.name}</h2>
   {#if item.tokenFor?.length}<p class="muted small">Tier token: demand includes {item.tokenFor.length} class pieces.</p>{/if}
 
-  <div class="seg" role="group" aria-label="Contested">
-    {#each OPTIONS as [value, label]}
-      <button aria-pressed={contested === value} disabled={!store.me.officer} onclick={() => setContested(value)}>{label}</button>
-    {/each}
-  </div>
+  {#if store.me.officer}
+    <div class="seg" role="group" aria-label="Contested">
+      {#each OPTIONS as [value, label] (value)}
+        <button aria-pressed={contested === value} onclick={() => setContested(value)}>{label}</button>
+      {/each}
+    </div>
+  {:else}
+    <p><span class="tag" class:gold={isContested}>{isContested ? 'Contested' : 'Not contested'}</span></p>
+  {/if}
   {#if contested === 'auto'}<p class="muted small">Auto: suggestion is <strong>{sugg}</strong>.</p>{/if}
 
   {#if isContested}

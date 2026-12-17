@@ -38,6 +38,10 @@ export const api = {
   importPreview: (kind: ImportKind, text: string, filename?: string) => call<ImportResult>('POST', `imports/${kind}/preview`, { text, filename }),
   importApply: (kind: ImportKind, text: string, filename?: string) => call<ImportResult>('POST', `imports/${kind}/apply`, { text, filename }),
   checklist: () => call<ChecklistItem[]>('GET', 'exports/tmb-checklist'),
-  gargul: async () => (await fetch(apiBase() + 'exports/gargul.txt')).text(),
+  gargul: async () => {
+    const r = await fetch(apiBase() + 'exports/gargul.txt', { credentials: 'same-origin' });
+    if (!r.ok) throw new ApiError(r.status, `Request failed (${r.status})`, null);
+    return r.text();
+  },
   exportUrl: (name: 'items.csv' | 'priority.csv') => apiBase() + `exports/${name}`,
 };

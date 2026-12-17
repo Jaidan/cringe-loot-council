@@ -1,9 +1,10 @@
 <script lang="ts">
   import { whatIf } from '../../core/fairness';
   import { nameKey } from '../../core/names';
-  import { groupsFromEntries, rank } from '../../core/positions';
+  import { groupsFromEntries } from '../../core/positions';
   import { suggestOrder } from '../../core/suggest';
   import type { OrderGroups } from '../../core/types';
+  import { effectivePositions, raiderState, rowPosition, sameOrder, shortDate } from '../lib/orderView';
   import { store } from '../lib/store.svelte';
 
   let { itemId }: { itemId: number } = $props();
@@ -11,18 +12,31 @@
   const officer = $derived(store.me.officer);
   const saved = $derived(groupsFromEntries(ix.orderOf(itemId)));
   let groups = $state<OrderGroups>([]);
-  $effect(() => { groups = (saved.length ? saved : suggestOrder(ix, itemId)).map((g) => [...g]); });
+  const start = () => (saved.length ? saved : suggestOrder(ix, itemId)).map((g) => [...g]);
+  // Reset local edits only when this item's saved order changes or a write conflicted, never on unrelated reloads.
+  let lastSaved: OrderGroups | null = null;
+  let lastConflicts = -1;
+  $effect(() => {
+    const c = store.conflicts;
+    if (lastSaved === null || c !== lastConflicts || !sameOrder(saved, lastSaved)) {
+      groups = start();
+      lastSaved = saved.map((g) => [...g]);
+      lastConflicts = c;
+    }
+  });
 
   const isSuggestion = $derived(saved.length === 0 && groups.length > 0);
-  const dirty = $derived(JSON.stringify(groups) !== JSON.stringify(saved));
-  const ranked = $derived(rank(groups.map((g) => g.filter((n) => !ix.hasReceived(n, itemId)))));
-  const positionOf = (i: number) => {
-    const live = groups.slice(0, i).filter((g) => g.some((n) => !ix.hasReceived(n, itemId))).length;
-    return ranked[live]?.position ?? null;
-  };
+  const dirty = $derived(!sameOrder(groups, saved));
+  // Effective positions: received and inactive raiders are skipped, then everyone is re-ranked.
+  const positions = $derived(effectivePositions(ix, itemId, groups));
+  const suggested = $derived(suggestOrder(ix, itemId));
+  const canReset = $derived(isSuggestion ? !sameOrder(groups, suggested) : dirty);
   const deltas = $derived(dirty ? whatIf(store.snapshot!, itemId, groups) : []);
   const average = $derived(store.report?.average ?? 0);
-  const receivedOn = (n: string) => store.snapshot!.received.find((r) => r.itemId === itemId && nameKey(r.character) === nameKey(n))?.receivedAt;
+  const receivedOn = (n: string) => {
+    const d = store.snapshot!.received.find((r) => r.itemId === itemId && nameKey(r.character) === nameKey(n))?.receivedAt;
+    return d ? shortDate(d) : '';
+  };
   const listed = $derived(new Set(groups.flat().map(nameKey)));
   const candidates = $derived(ix.activeChars.map((c) => c.name).filter((n) => !listed.has(nameKey(n))).sort());
   let addName = $state('');
@@ -41,7 +55,7 @@
   }
   function remove(name: string) { groups = groups.map((g) => g.filter((n) => n !== name)).filter((g) => g.length > 0); }
   function add() { if (addName) { groups = [...groups, [addName]]; addName = ''; } }
-  const reset = () => (groups = (saved.length ? saved : suggestOrder(ix, itemId)).map((g) => [...g]));
+  const reset = () => (groups = start());
   const clsOf = (n: string) => `cls-${ix.char(n)?.class ?? ''}`;
 </script>
 
@@ -52,16 +66,19 @@
 <ol class="order">
   {#each groups as g, i (g.join('|'))}
     <li draggable={officer} class:dragging={dragFrom === i}
-        ondragstart={() => (dragFrom = i)} ondragend={() => (dragFrom = null)}
+        ondragstart={(e) => { dragFrom = i; e.dataTransfer?.setData('text/plain', ''); }} ondragend={() => (dragFrom = null)}
         ondragover={(e) => officer && e.preventDefault()}
         ondrop={(e) => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); dragFrom = null; }}>
       {#if officer}<span class="grip" aria-hidden="true">⋮⋮</span>{/if}
-      <span class="num pos">{positionOf(i) ?? '–'}</span>
+      <span class="num pos">{rowPosition(g, positions) ?? '–'}</span>
       <span class="names">
-        {#each g as n, j}
+        {#each g as n, j (n)}
           {#if j > 0}<span class="muted small">tied</span>{/if}
-          {#if ix.hasReceived(n, itemId)}
+          {@const state = raiderState(ix, itemId, n)}
+          {#if state === 'received'}
             <s class="muted">{n}</s><span class="muted small">Received {receivedOn(n)}</span>
+          {:else if state === 'inactive'}
+            <span class="muted">{n}</span><span class="tag">Inactive</span>
           {:else}
             <span class={clsOf(n)} style="font-weight:600">{n}</span>
           {/if}
@@ -70,10 +87,10 @@
       </span>
       {#if officer}
         <span class="ctl">
-          <button aria-label="Move up" onclick={() => move(i, i - 1)} disabled={i === 0}>↑</button>
-          <button aria-label="Move down" onclick={() => move(i, i + 1)} disabled={i === groups.length - 1}>↓</button>
-          <button onclick={() => tieWithAbove(i)} disabled={i === 0}>Tie ↑</button>
-          {#if g.length > 1}<button onclick={() => untie(i)}>Untie</button>{/if}
+          <button aria-label={`Move ${g.join(' and ')} up`} onclick={() => move(i, i - 1)} disabled={i === 0}>↑</button>
+          <button aria-label={`Move ${g.join(' and ')} down`} onclick={() => move(i, i + 1)} disabled={i === groups.length - 1}>↓</button>
+          <button aria-label={`Tie ${g.join(' and ')} with the row above`} onclick={() => tieWithAbove(i)} disabled={i === 0}>Tie ↑</button>
+          {#if g.length > 1}<button aria-label={`Untie ${g[g.length - 1]} from ${g.slice(0, -1).join(' and ')}`} onclick={() => untie(i)}>Untie</button>{/if}
         </span>
       {/if}
     </li>
@@ -99,7 +116,7 @@
 {#if officer && (dirty || isSuggestion)}
   <div class="actions">
     <button class="btn" onclick={() => store.saveOrder(itemId, groups)}>Save order</button>
-    {#if dirty && !isSuggestion}<button class="btn ghost" onclick={reset}>Reset</button>{/if}
+    {#if canReset}<button class="btn ghost" onclick={reset}>Reset</button>{/if}
   </div>
 {/if}
 
