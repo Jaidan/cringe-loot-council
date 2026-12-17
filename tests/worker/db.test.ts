@@ -26,6 +26,12 @@ describe('db', () => {
     expect(s.ticks[0]).toEqual({ itemId: 5, kind: 'remove', character: 'Velgah', targetPosition: null });
   });
 
+  test('audit binds null for undefined values', async () => {
+    await env.DB.batch([auditStmt(env.DB, 'tester', 'test', 'x', undefined, undefined, NOW)]);
+    const r = await env.DB.prepare('SELECT before, after FROM audit_log WHERE target = ?').bind('x').first();
+    expect(r).toEqual({ before: null, after: null });
+  });
+
   test('chunked insert stays under 100 params', async () => {
     const rows = Array.from({ length: 250 }, (_, i) => ['p', i + 1, 'pass', 0, 'dps']);
     const stmts = chunkedInsert(env.DB, 'sim_results', ['sim_profile', 'item_id', 'rating', 'gain', 'metric'], rows);

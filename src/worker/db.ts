@@ -116,7 +116,7 @@ export function untickStmt(db: D1Database, t: ChecklistTick) {
 
 export function auditStmt(db: D1Database, who: string, action: string, target: string, before: unknown, after: unknown, now: string) {
   return db.prepare('INSERT INTO audit_log (at,who,action,target,before,after) VALUES (?,?,?,?,?,?)')
-    .bind(now, who, action, target, before === null ? null : JSON.stringify(before), after === null ? null : JSON.stringify(after));
+    .bind(now, who, action, target, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after));
 }
 
 export function importStmt(db: D1Database, kind: string, filename: string | null, who: string, summary: string[], now: string) {

@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import type { Env } from './env';
 
 export type Viewer = { officer: true; who: string } | { officer: false; who: null; authError?: string };
@@ -12,7 +12,13 @@ function cookieValue(req: Request, name: string): string | null {
   const raw = req.headers.get('Cookie') ?? '';
   for (const part of raw.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(v.join('='));
+    if (k === name) {
+      try {
+        return decodeURIComponent(v.join('='));
+      } catch {
+        return null; // malformed escape: treat as no session
+      }
+    }
   }
   return null;
 }
@@ -38,7 +44,7 @@ function fromBase64Url(s: string): Uint8Array | null {
 }
 
 export async function signSession(who: string, secret: string, now = Date.now()): Promise<string> {
-  const payload = `${encodeURIComponent(who)}.${now + SESSION_DAYS * 86400_000}`;
+  const payload = `${toBase64Url(enc.encode(who))}.${now + SESSION_DAYS * 86400_000}`;
   const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), enc.encode(payload));
   return `${payload}.${toBase64Url(new Uint8Array(sig))}`;
 }
@@ -56,9 +62,26 @@ export async function verifySession(cookie: string, secret: string, now = Date.n
     if (!ok) return null;
     const expiry = Number(exp);
     if (!Number.isFinite(expiry) || expiry < now) return null;
-    return decodeURIComponent(who);
+    const nameBytes = fromBase64Url(who);
+    if (!nameBytes) return null;
+    return new TextDecoder('utf-8', { fatal: true }).decode(nameBytes);
   } catch {
     return null;
+  }
+}
+
+/** Definitely-invalid tokens are NOT_OFFICER; infrastructure faults (JWKS fetch, timeout, bad JWKS) throw. */
+export async function verifyAccessToken(token: string, keys: JWTVerifyGetKey, issuer: string, audience: string): Promise<Viewer> {
+  try {
+    const { payload } = await jwtVerify(token, keys, { issuer, audience, algorithms: ['RS256'] });
+    return typeof payload.email === 'string' && payload.email ? { officer: true, who: payload.email } : NOT_OFFICER;
+  } catch (e) {
+    if (
+      e instanceof errors.JWTExpired || e instanceof errors.JWTClaimValidationFailed || e instanceof errors.JWSSignatureVerificationFailed ||
+      e instanceof errors.JWTInvalid || e instanceof errors.JWSInvalid || e instanceof errors.JOSEAlgNotAllowed ||
+      e instanceof errors.JWKSNoMatchingKey || e instanceof errors.JWKSMultipleMatchingKeys || e instanceof errors.JOSENotSupported
+    ) return NOT_OFFICER;
+    throw e;
   }
 }
 
@@ -69,7 +92,7 @@ export async function resolveViewer(req: Request, env: Env, fetcher: Fetcher = f
     const cookie = req.headers.get('Cookie');
     if (!cookie) return NOT_OFFICER;
     try {
-      const r = await fetcher(env.LYPORP_ME_URL, { headers: { Cookie: cookie, Accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
+      const r = await fetcher(env.LYPORP_ME_URL, { headers: { Cookie: cookie, Accept: 'application/json' }, signal: AbortSignal.timeout(3000), redirect: 'manual' });
       if (!r.ok) return FAILED;
       const data = (await r.json()) as { user?: { officer?: boolean; display?: string } | null };
       return data.user?.officer === true ? { officer: true, who: data.user.display || 'officer' } : NOT_OFFICER;
@@ -82,12 +105,12 @@ export async function resolveViewer(req: Request, env: Env, fetcher: Fetcher = f
     if (!token) return NOT_OFFICER;
     try {
       jwks ??= createRemoteJWKSet(new URL(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`));
-      const { payload } = await jwtVerify(token, jwks, { issuer: `https://${env.ACCESS_TEAM_DOMAIN}`, audience: env.ACCESS_AUD });
-      return typeof payload.email === 'string' ? { officer: true, who: payload.email } : NOT_OFFICER;
+      return await verifyAccessToken(token, jwks, `https://${env.ACCESS_TEAM_DOMAIN}`, env.ACCESS_AUD);
     } catch {
       return FAILED;
     }
   }
+  if (env.AUTH_MODE !== 'passphrase') return FAILED; // unknown mode: fail closed
   const cookie = cookieValue(req, 'lc_session');
   if (!cookie || !env.SESSION_SECRET) return NOT_OFFICER;
   const who = await verifySession(cookie, env.SESSION_SECRET, now);
