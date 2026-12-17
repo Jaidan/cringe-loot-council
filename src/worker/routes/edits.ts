@@ -11,14 +11,20 @@ import {
 
 export const editRoutes = newApp();
 
+async function requireItem(db: D1Database, itemId: number) {
+  if (!Number.isInteger(itemId) || itemId <= 0) throw new BadRequest('Unknown item');
+  if (!(await db.prepare('SELECT 1 FROM items WHERE item_id = ?').bind(itemId).first())) throw new BadRequest('Unknown item');
+}
+
 const CONTESTED: Contested[] = ['yes', 'no', 'auto'];
 const KINDS: StepKind[] = ['add', 'move', 'remove'];
 
-async function conflict(db: D1Database, itemId: number) {
+async function conflict(db: D1Database, itemId: number, officer: boolean) {
   const s = await loadSnapshot(db);
+  const decision = s.decisions.find((d) => d.itemId === itemId) ?? null;
   return {
     error: 'conflict',
-    decision: s.decisions.find((d) => d.itemId === itemId) ?? null,
+    decision: decision && !officer ? { ...decision, note: null } : decision,
     groups: groupsFromEntries(s.orders.filter((o) => o.itemId === itemId)),
   };
 }
@@ -28,8 +34,9 @@ editRoutes.put('/orders/:id', async (c) => {
   const body = await c.req.json<{ groups: OrderGroups; version: number }>();
   const s = await loadSnapshot(c.env.DB);
   const known = new Map(s.characters.map((ch) => [nameKey(ch.name), ch.name]));
-  if (!s.items.some((i) => i.itemId === itemId)) throw new BadRequest('Unknown item');
+  if (!Number.isInteger(itemId) || itemId <= 0 || !s.items.some((i) => i.itemId === itemId)) throw new BadRequest('Unknown item');
   if (!Array.isArray(body.groups) || !Number.isInteger(body.version)) throw new BadRequest('Expected { groups, version }');
+  if (!body.groups.every((g) => Array.isArray(g) && g.every((n) => typeof n === 'string'))) throw new BadRequest('Expected groups to be lists of names');
   const seen = new Set<string>();
   const groups = body.groups.map((g) => g.map((n) => {
     const k = nameKey(String(n));
@@ -40,7 +47,7 @@ editRoutes.put('/orders/:id', async (c) => {
   })).filter((g) => g.length > 0);
 
   await ensureDecisionStmt(c.env.DB, itemId).run();
-  if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId), 409);
+  if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId, c.get('viewer').officer), 409);
   const before = groupsFromEntries(s.orders.filter((o) => o.itemId === itemId));
   await c.env.DB.batch([
     c.env.DB.prepare(`UPDATE decisions SET contested = 'yes' WHERE item_id = ? AND contested = 'auto'`).bind(itemId),
@@ -55,8 +62,9 @@ editRoutes.put('/decisions/:id', async (c) => {
   const body = await c.req.json<{ contested: Contested; note: string | null; version: number }>();
   if (!CONTESTED.includes(body.contested) || !Number.isInteger(body.version)) throw new BadRequest('Expected { contested, note, version }');
   const note = body.note ? String(body.note).slice(0, 2000) : null;
+  await requireItem(c.env.DB, itemId);
   await ensureDecisionStmt(c.env.DB, itemId).run();
-  if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId), 409);
+  if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId, c.get('viewer').officer), 409);
   await c.env.DB.batch([
     setDecisionStmt(c.env.DB, itemId, body.contested, note),
     auditStmt(c.env.DB, officerName(c.get('viewer')), 'decision.save', `item:${itemId}`, null, { contested: body.contested, note }, c.get('now')),
@@ -67,6 +75,7 @@ editRoutes.put('/decisions/:id', async (c) => {
 editRoutes.put('/characters/:name', async (c) => {
   const name = c.req.param('name');
   const body = await c.req.json<{ simProfile?: string | null; active?: boolean }>();
+  if (body.active !== undefined && typeof body.active !== 'boolean') throw new BadRequest('active must be true or false');
   const s = await loadSnapshot(c.env.DB);
   const ch = s.characters.find((x) => nameKey(x.name) === nameKey(name));
   if (!ch) throw new BadRequest('Unknown raider');
@@ -89,9 +98,13 @@ editRoutes.put('/settings', async (c) => {
   }
   const s = await loadSnapshot(c.env.DB);
   const next = mergeSettings({ ...s.settings, ...body.settings });
-  const r = await c.env.DB.prepare('UPDATE settings SET json = ?, version = version + 1 WHERE id = 1 AND version = ?').bind(JSON.stringify(next), body.version).run();
-  if ((r.meta.changes ?? 0) !== 1) return c.json({ error: 'conflict', settings: s.settings, version: s.settingsVersion }, 409);
-  await auditStmt(c.env.DB, officerName(c.get('viewer')), 'settings.save', 'settings', s.settings, next, c.get('now')).run();
+  // Update and audit row in one batch; the audit insert only fires if the update changed a row.
+  const [r] = await c.env.DB.batch([
+    c.env.DB.prepare('UPDATE settings SET json = ?, version = version + 1 WHERE id = 1 AND version = ?').bind(JSON.stringify(next), body.version),
+    c.env.DB.prepare('INSERT INTO audit_log (at,who,action,target,before,after) SELECT ?,?,?,?,?,? WHERE changes() = 1')
+      .bind(c.get('now'), officerName(c.get('viewer')), 'settings.save', 'settings', JSON.stringify(s.settings), JSON.stringify(next)),
+  ]);
+  if ((r?.meta.changes ?? 0) !== 1) return c.json({ error: 'conflict', settings: s.settings, version: s.settingsVersion }, 409);
   return c.json({ settings: next, version: body.version + 1 });
 });
 
@@ -112,6 +125,8 @@ editRoutes.put('/items/:id', async (c) => {
 editRoutes.put('/ticks', async (c) => {
   const body = await c.req.json<{ itemId: number; kind: StepKind; character: string; targetPosition: number | null; ticked: boolean }>();
   if (!KINDS.includes(body.kind) || !Number.isInteger(body.itemId) || !body.character) throw new BadRequest('Bad tick');
+  if (body.targetPosition != null && !Number.isInteger(body.targetPosition)) throw new BadRequest('Bad tick');
+  await requireItem(c.env.DB, body.itemId);
   const tick = { itemId: body.itemId, kind: body.kind, character: body.character, targetPosition: body.targetPosition ?? null };
   await (body.ticked ? tickStmt(c.env.DB, tick, officerName(c.get('viewer')), c.get('now')) : untickStmt(c.env.DB, tick)).run();
   return c.json({ ok: true });

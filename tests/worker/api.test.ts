@@ -94,3 +94,51 @@ describe('other edits', () => {
     expect((await state()).ticks).toEqual([{ itemId: 1, kind: 'add', character: 'A', targetPosition: 1 }]);
   });
 });
+
+describe('guard regressions', () => {
+  const anon = (path: string) => SELF.fetch(`${BASE}${path}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+  test('paths ending in /login are still guarded', async () => {
+    const before = (await env.DB.prepare('SELECT COUNT(*) AS n FROM audit_log').first<{ n: number }>())!.n;
+    await env.DB.prepare(`INSERT INTO characters (name,class,updated_at) VALUES ('Login','mage','x')`).run();
+    for (const p of ['/api/characters/login', '/api/decisions/login', '/api/characters/Login']) {
+      expect([401, 403]).toContain((await anon(p)).status);
+    }
+    const row = await env.DB.prepare(`SELECT sim_profile, active FROM characters WHERE name = 'Login'`).first();
+    expect(row).toEqual({ sim_profile: null, active: 1 });
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM audit_log').first<{ n: number }>())!.n).toBe(before);
+    expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM decisions WHERE item_id IS NULL`).first<{ n: number }>())!.n).toBe(0);
+  });
+  test('logout needs no officer but needs origin', async () => {
+    const ok = await SELF.fetch(`${BASE}/api/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: '{}' });
+    expect(ok.status).toBe(200);
+    const bad = await SELF.fetch(`${BASE}/api/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    expect(bad.status).toBe(403);
+  });
+});
+
+describe('validation hardening', () => {
+  test('decision/order/tick ids must be real items', async () => {
+    const dec = (await env.DB.prepare('SELECT COUNT(*) AS n FROM decisions').first<{ n: number }>())!.n;
+    for (const id of ['abc', '999', '0', '-1']) {
+      expect((await put(`/api/decisions/${id}`, { contested: 'yes', note: null, version: 0 }, cookie)).status).toBe(400);
+      expect((await put(`/api/orders/${id}`, { groups: [['A']], version: 0 }, cookie)).status).toBe(400);
+    }
+    expect((await put('/api/ticks', { itemId: 999, kind: 'add', character: 'A', targetPosition: 1, ticked: true }, cookie)).status).toBe(400);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM decisions').first<{ n: number }>())!.n).toBe(dec);
+  });
+  test('malformed groups and active are 400', async () => {
+    expect((await put('/api/orders/1', { groups: [[1]], version: 1 }, cookie)).status).toBe(400);
+    expect((await put('/api/orders/1', { groups: ['A'], version: 1 }, cookie)).status).toBe(400);
+    expect((await put('/api/orders/1', { groups: [null], version: 1 }, cookie)).status).toBe(400);
+    expect((await put('/api/characters/A', { active: 'no' }, cookie)).status).toBe(400);
+  });
+  test('conflict response hides notes from non-officers, settings conflict leaves no audit row', async () => {
+    const r = await SELF.fetch(`${BASE}/api/orders/1`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: '{"groups":[["A"]],"version":0}' });
+    expect(r.status).toBe(401); // anonymous never reaches conflict(); officer path shows the note
+    const c = await put('/api/orders/1', { groups: [['A']], version: 0 }, cookie);
+    expect((await c.json() as any).decision.note).toBe('hunters first');
+    const n = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action='settings.save'`).first<{ n: number }>())!.n;
+    expect((await put('/api/settings', { settings: { pos2: 0.9 }, version: 0 }, cookie)).status).toBe(409);
+    expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action='settings.save'`).first<{ n: number }>())!.n).toBe(n);
+  });
+});

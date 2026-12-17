@@ -73,3 +73,14 @@ test('fetchSimPages parses the real fury page through an injected fetcher', asyn
   expect(res.results.every((r) => r.simProfile === 'warrior-fury')).toBe(true);
   expect(res.errors.length).toBe(20);
 });
+
+test('a timed-out page is a per-page error and the rest still import', async () => {
+  const res = await fetchSimPages('https://lyporp.com/cringe/loot-sims/', async (url: string) => {
+    if (url.endsWith('/warrior-fury')) throw new DOMException('The operation timed out', 'TimeoutError');
+    if (url.endsWith('/mage-fire')) return new Response('', { status: 302, headers: { Location: 'https://evil.example/' } });
+    return new Response(furyHtml);
+  });
+  expect(res.errors).toContain('warrior-fury: The operation timed out');
+  expect(res.errors).toContain('mage-fire: page returned 302');
+  expect(res.results.length).toBeGreaterThan(0);
+});

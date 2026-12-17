@@ -9,8 +9,8 @@ export async function fetchSimPages(baseUrl: string, fetcher: Fetcher = fetch): 
   const out: ParsedSims = { results: [], itemInfo: [], errors: [] };
   const pages = await Promise.all(SIM_PROFILES.map(async (slug) => {
     try {
-      const r = await fetcher(`${root}${slug}`, { headers: { Accept: 'text/html' } });
-      if (!r.ok) return { slug, error: `${slug}: page returned ${r.status}` };
+      const r = await fetcher(`${root}${slug}`, { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(10000), redirect: 'manual' });
+      if (r.status < 200 || r.status > 299) return { slug, error: `${slug}: page returned ${r.status}` };
       return { slug, parsed: parseLyporpHtml(await r.text(), slug) };
     } catch (e) {
       return { slug, error: `${slug}: ${e instanceof Error ? e.message : 'fetch failed'}` };

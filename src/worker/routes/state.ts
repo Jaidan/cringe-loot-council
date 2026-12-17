@@ -2,6 +2,12 @@ import { loadSnapshot } from '../db';
 import { checkWrite, sessionCookie, signSession } from '../auth';
 import { newApp } from '../app';
 
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest('SHA-256', enc.encode(v))));
+  return crypto.subtle.timingSafeEqual(x!, y!);
+}
+
 export const stateRoutes = newApp();
 
 stateRoutes.get('/me', (c) => c.json({
@@ -24,12 +30,15 @@ stateRoutes.post('/login', async (c) => {
   if (c.env.AUTH_MODE !== 'passphrase' || !c.env.OFFICER_PASSPHRASE || !c.env.SESSION_SECRET) return c.json({ error: 'Passphrase login is off' }, 404);
   const body = await c.req.json<{ passphrase?: string; name?: string }>().catch(() => ({} as { passphrase?: string; name?: string }));
   const name = (body.name ?? '').trim().slice(0, 40);
-  if (body.passphrase !== c.env.OFFICER_PASSPHRASE || !name) return c.json({ error: 'Wrong passphrase' }, 401);
+  if (!(await safeEqual(String(body.passphrase ?? ''), c.env.OFFICER_PASSPHRASE)) || !name) return c.json({ error: 'Wrong passphrase' }, 401);
   c.header('Set-Cookie', sessionCookie(await signSession(name, c.env.SESSION_SECRET), c.env.BASE_PATH));
   return c.json({ officer: true, who: name });
 });
 
 stateRoutes.post('/logout', (c) => {
+  // Anyone may clear their own cookie; keep the Origin/JSON checks only.
+  const guard = checkWrite(c.req.raw, { officer: true, who: 'logout' });
+  if (guard) return guard;
   c.header('Set-Cookie', sessionCookie('', c.env.BASE_PATH, 0));
   return c.json({ ok: true });
 });

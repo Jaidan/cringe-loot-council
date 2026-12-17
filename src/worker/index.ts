@@ -11,7 +11,9 @@ api.use('*', async (c, next) => {
   const viewer = await resolveViewer(c.req.raw, c.env);
   c.set('viewer', viewer);
   c.set('now', new Date().toISOString());
-  if (!c.req.path.endsWith('/login')) {
+  // Only these two exact POST routes do their own guard (login cannot require an officer; logout need not).
+  const selfGuarded = c.req.method === 'POST' && (c.req.path === '/api/login' || c.req.path === '/api/logout');
+  if (!selfGuarded) {
     const refused = checkWrite(c.req.raw, viewer);
     if (refused) return refused;
   }
