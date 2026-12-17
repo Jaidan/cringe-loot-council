@@ -1,0 +1,96 @@
+import { env, SELF } from 'cloudflare:test';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { BASE, ORIGIN, login, put, state } from './helpers';
+
+let cookie = '';
+beforeAll(async () => {
+  cookie = await login();
+  await env.DB.prepare(`INSERT INTO items (item_id,name,raid,boss,updated_at) VALUES (1,'Dreampiercer','Hyjal Summit','Bandalar','x')`).run();
+  await env.DB.prepare(`INSERT INTO characters (name,class,updated_at) VALUES ('A','warrior','x'),('B','hunter','x')`).run();
+});
+
+describe('routing', () => {
+  test('outside base is 404, bare base redirects', async () => {
+    expect((await SELF.fetch(`${ORIGIN}/other`)).status).toBe(404);
+    const r = await SELF.fetch(`${ORIGIN}/cringe/loot-council`, { redirect: 'manual' });
+    expect(r.status).toBe(301);
+    expect(r.headers.get('Location')).toBe('/cringe/loot-council/');
+  });
+  test('me', async () => {
+    expect(await (await SELF.fetch(`${BASE}/api/me`)).json()).toEqual({ officer: false, who: null, authMode: 'passphrase', loginUrl: null });
+    expect(await (await SELF.fetch(`${BASE}/api/me`, { headers: { Cookie: cookie } })).json()).toMatchObject({ officer: true, who: 'Tester' });
+  });
+  test('wrong passphrase', async () => {
+    const r = await SELF.fetch(`${BASE}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: JSON.stringify({ passphrase: 'nope', name: 'X' }) });
+    expect(r.status).toBe(401);
+  });
+});
+
+describe('guards', () => {
+  test('anonymous write is 401, missing origin is 403', async () => {
+    expect((await put('/api/orders/1', { groups: [['A']], version: 0 })).status).toBe(401);
+    const r = await SELF.fetch(`${BASE}/api/orders/1`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Cookie: cookie }, body: '{}' });
+    expect(r.status).toBe(403);
+  });
+  test('non-JSON content type is refused', async () => {
+    const r = await SELF.fetch(`${BASE}/api/orders/1`, { method: 'PUT', headers: { 'Content-Type': 'text/plain', Origin: ORIGIN, Cookie: cookie }, body: '{}' });
+    expect(r.status).toBe(403);
+  });
+});
+
+describe('orders and decisions', () => {
+  test('save, version bump, auto→yes, conflict', async () => {
+    const ok = await put('/api/orders/1', { groups: [['A'], ['B']], version: 0 }, cookie);
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ version: 1 });
+    const s = await state(cookie);
+    expect(s.decisions).toEqual([{ itemId: 1, contested: 'yes', note: null, version: 1 }]);
+    expect(s.orders.map((o: any) => [o.character, o.position])).toEqual([['A', 1], ['B', 2]]);
+
+    const stale = await put('/api/orders/1', { groups: [['B']], version: 0 }, cookie);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: 'conflict', decision: { version: 1 }, groups: [['A'], ['B']] });
+  });
+  test('rejects unknown characters and duplicates', async () => {
+    expect((await put('/api/orders/1', { groups: [['Ghost']], version: 1 }, cookie)).status).toBe(400);
+    expect((await put('/api/orders/1', { groups: [['A'], ['a']], version: 1 }, cookie)).status).toBe(400);
+  });
+  test('notes hidden from anonymous viewers', async () => {
+    const r = await put('/api/decisions/1', { contested: 'yes', note: 'hunters first', version: 1 }, cookie);
+    expect(r.status).toBe(200);
+    expect((await state(cookie)).decisions[0].note).toBe('hunters first');
+    expect((await state()).decisions[0].note).toBeNull();
+  });
+  test('audit log names the officer', async () => {
+    const rows = (await env.DB.prepare('SELECT who, action FROM audit_log ORDER BY id').all()).results;
+    expect(rows).toContainEqual({ who: 'Tester', action: 'order.save' });
+    expect(rows).toContainEqual({ who: 'Tester', action: 'decision.save' });
+  });
+});
+
+describe('other edits', () => {
+  test('character sim profile', async () => {
+    expect((await put('/api/characters/A', { simProfile: 'warrior-fury', active: true }, cookie)).status).toBe(200);
+    expect((await put('/api/characters/A', { simProfile: 'made-up' }, cookie)).status).toBe(400);
+    expect((await state()).characters.find((c: any) => c.name === 'A').simProfile).toBe('warrior-fury');
+  });
+  test('settings with version check', async () => {
+    expect((await put('/api/settings', { settings: { pos2: 0.6 }, version: 0 }, cookie)).status).toBe(200);
+    expect((await put('/api/settings', { settings: { pos2: 0.7 }, version: 0 }, cookie)).status).toBe(409);
+    const s = await state();
+    expect([s.settings.pos2, s.settingsVersion]).toEqual([0.6, 1]);
+  });
+  test('settings reject zero/negative values', async () => {
+    for (const bad of [{ contestedAt: 0 }, { weightCap: 0 }, { contestedAt: -1 }, { weightCap: -2 }, { pos3: -0.1 }, { aheadAt: -5 }]) {
+      expect((await put('/api/settings', { settings: bad, version: 1 }, cookie)).status).toBe(400);
+    }
+    const s = await state();
+    expect([s.settings.contestedAt, s.settings.weightCap, s.settingsVersion]).toEqual([3, 2, 1]);
+  });
+  test('manual item edit and ticks', async () => {
+    expect((await put('/api/items/2', { name: 'New Drop', raid: 'Hyjal Summit', boss: 'Bandalar', slot: 'Neck' }, cookie)).status).toBe(200);
+    expect((await state()).items.find((i: any) => i.itemId === 2)).toMatchObject({ name: 'New Drop', isManual: true, slot: 'Neck' });
+    expect((await put('/api/ticks', { itemId: 1, kind: 'add', character: 'A', targetPosition: 1, ticked: true }, cookie)).status).toBe(200);
+    expect((await state()).ticks).toEqual([{ itemId: 1, kind: 'add', character: 'A', targetPosition: 1 }]);
+  });
+});

@@ -1,7 +1,41 @@
-// Placeholder entrypoint so the worker test pool can load wrangler.jsonc `main`.
-// Replaced by the real Hono app in a later task.
+import { BadRequest, newApp } from './app';
+import { checkWrite, resolveViewer } from './auth';
+import type { Env } from './env';
+import { editRoutes } from './routes/edits';
+import { stateRoutes } from './routes/state';
+
+const api = newApp().basePath('/api');
+api.use('*', async (c, next) => {
+  const viewer = await resolveViewer(c.req.raw, c.env);
+  c.set('viewer', viewer);
+  c.set('now', new Date().toISOString());
+  if (!c.req.path.endsWith('/login')) {
+    const refused = checkWrite(c.req.raw, viewer);
+    if (refused) return refused;
+  }
+  await next();
+});
+api.onError((err, c) => {
+  if (err instanceof BadRequest || err instanceof SyntaxError) return c.json({ error: err.message }, 400);
+  console.error(err);
+  return c.json({ error: 'Something went wrong' }, 500);
+});
+api.route('/', stateRoutes);
+api.route('/', editRoutes);
+// Task 13 adds: api.route('/imports', importRoutes);  Task 14 adds: api.route('/exports', exportRoutes);
+
+export { api };
+
 export default {
-  async fetch(): Promise<Response> {
-    return new Response('not implemented', { status: 501 });
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    const base = env.BASE_PATH.replace(/\/$/, '');
+    if (url.pathname === base) return new Response(null, { status: 301, headers: { Location: `${base}/` } });
+    if (!url.pathname.startsWith(`${base}/`)) return new Response('Not found', { status: 404 });
+    const inner = new URL(req.url);
+    inner.pathname = url.pathname.slice(base.length);
+    const forwarded = new Request(inner, req);
+    if (inner.pathname.startsWith('/api/')) return api.fetch(forwarded, env, ctx);
+    return env.ASSETS.fetch(forwarded);
   },
-};
+} satisfies ExportedHandler<Env>;
