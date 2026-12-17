@@ -1,0 +1,68 @@
+import { describe, expect, test } from 'vitest';
+import { buildIndex } from '../../src/core/index';
+import { entriesFromGroups } from '../../src/core/positions';
+import { gargulExport } from '../../src/core/export/gargul';
+import { tmbChecklist } from '../../src/core/export/tmbChecklist';
+import { itemsCsv, priorityCsv } from '../../src/core/export/sheetCsv';
+import { parseCsv } from '../../src/core/parse/csv';
+import type { Snapshot } from '../../src/core/types';
+import { char, item, snap } from './helpers';
+
+function base(extra: Partial<Snapshot> = {}): Snapshot {
+  return snap({
+    items: [item(20, 'Seed of Eternity', { boss: 'Bandalar' }), item(10, 'Dreampiercer', { boss: 'Bandalar' }), item(30, 'Quiet Ring', { boss: 'Bandalar' })],
+    characters: ['A', 'B', 'C', 'D'].map((n) => char(n)),
+    decisions: [
+      { itemId: 10, contested: 'yes', note: null, version: 1 },
+      { itemId: 20, contested: 'yes', note: null, version: 1 },
+      { itemId: 30, contested: 'no', note: null, version: 1 },
+    ],
+    orders: [...entriesFromGroups(20, [['A'], ['B', 'C'], ['D']]), ...entriesFromGroups(10, [['D'], ['C']]), ...entriesFromGroups(30, [['A']])],
+    ...extra,
+  });
+}
+
+describe('gargul', () => {
+  test('lines per contested item, ties with |, received skipped', () => {
+    const out = gargulExport(buildIndex(base({ received: [{ character: 'D', itemId: 10, receivedAt: '2026-12-12', awardWeight: 1 }] })));
+    expect(out).toBe('10,C\n20,A,B|C,D\n');
+    expect(out.split('\n')[0]).toMatch(/^[0-9]+,/);
+  });
+});
+
+describe('tmb checklist', () => {
+  test('add, move, remove, ignoring TMB-received prios', () => {
+    const s = base({
+      tmbPrios: [
+        { itemId: 20, character: 'A', rank: 1, isReceived: false },
+        { itemId: 20, character: 'B', rank: 3, isReceived: false },
+        { itemId: 20, character: 'Zed', rank: 4, isReceived: false },
+        { itemId: 20, character: 'D', rank: 9, isReceived: true },
+        { itemId: 30, character: 'A', rank: 1, isReceived: false },
+      ],
+      ticks: [{ itemId: 20, kind: 'move', character: 'B', targetPosition: 2 }],
+    });
+    const list = tmbChecklist(buildIndex(s));
+    const steps = list.flatMap((g) => g.steps.map((x) => `${g.itemId}:${x.kind}:${x.character}:${x.from ?? '-'}>${x.to ?? '-'}:${x.ticked}`));
+    expect(steps).toEqual([
+      '10:add:D:->1:false', '10:add:C:->2:false',
+      '20:move:B:3>2:true', '20:add:C:->2:false', '20:add:D:->4:false', '20:remove:Zed:4>-:false',
+      '30:remove:A:1>-:false',
+    ]);
+  });
+});
+
+describe('sheet csv', () => {
+  test('items and priority files', () => {
+    const ix = buildIndex(base());
+    expect(parseCsv(itemsCsv(ix))).toEqual([
+      ['Boss', 'Item', 'Highly Contested'],
+      ['Bandalar', 'Dreampiercer', 'TRUE'], ['Bandalar', 'Quiet Ring', 'FALSE'], ['Bandalar', 'Seed of Eternity', 'TRUE'],
+    ]);
+    expect(parseCsv(priorityCsv(ix))).toEqual([
+      ['Item', 'Order'],
+      ['Dreampiercer', 'D', 'C'],
+      ['Seed of Eternity', 'A', 'B|C', 'D'],
+    ]);
+  });
+});
