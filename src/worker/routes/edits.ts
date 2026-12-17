@@ -117,15 +117,25 @@ editRoutes.put('/settings', async (c) => {
   return c.json({ settings: next, version: body.version + 1 });
 });
 
+const isStr = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+const strOrNull = (v: unknown) => v === null || typeof v === 'string';
+
 editRoutes.put('/items/:id', async (c) => {
   const itemId = Number(c.req.param('id'));
-  const body = await readBody<Partial<Item>>(c.req);
-  if (!Number.isInteger(itemId) || itemId <= 0 || !body.name || !body.raid || !body.boss) throw new BadRequest('Expected name, raid and boss');
+  const body = await readBody<Record<string, unknown>>(c.req);
+  if (!Number.isInteger(itemId) || itemId <= 0) throw new BadRequest('Unknown item');
   const s = await loadSnapshot(c.env.DB);
   const before = s.items.find((i) => i.itemId === itemId) ?? null;
+  // Omitted fields keep their stored values; present fields must have the right type.
+  const m = { ...(before ?? { name: '', raid: '', boss: '', slot: null, armorType: null, ilvl: null, quality: 'epic', tokenFor: null }), ...body } as Record<string, unknown>;
+  if (!isStr(m.name) || !isStr(m.raid) || !isStr(m.boss)) throw new BadRequest('Expected name, raid and boss');
+  if (!strOrNull(m.slot ?? null) || !strOrNull(m.armorType ?? null)) throw new BadRequest('slot and armorType must be text or null');
+  if (m.ilvl != null && !Number.isInteger(m.ilvl)) throw new BadRequest('ilvl must be a whole number or null');
+  if (m.quality != null && typeof m.quality !== 'string') throw new BadRequest('quality must be text');
+  if (m.tokenFor != null && !(Array.isArray(m.tokenFor) && m.tokenFor.every((n) => Number.isInteger(n) && n > 0))) throw new BadRequest('tokenFor must be a list of item ids or null');
   const next: Item = {
-    itemId, name: body.name, raid: body.raid, boss: body.boss, slot: body.slot ?? null, armorType: body.armorType ?? null,
-    ilvl: body.ilvl ?? null, quality: body.quality ?? 'epic', tokenFor: body.tokenFor ?? before?.tokenFor ?? null, isManual: true,
+    itemId, name: m.name, raid: m.raid, boss: m.boss, slot: (m.slot as string | null | undefined) ?? null, armorType: (m.armorType as string | null | undefined) ?? null,
+    ilvl: (m.ilvl as number | null | undefined) ?? null, quality: (m.quality as string | null | undefined) ?? 'epic', tokenFor: (m.tokenFor as number[] | null | undefined) ?? null, isManual: true,
   };
   await c.env.DB.batch([upsertItemStmt(c.env.DB, next, c.get('now')), auditStmt(c.env.DB, officerName(c.get('viewer')), 'item.save', `item:${itemId}`, before, next, c.get('now'))]);
   return c.json(next);
@@ -137,6 +147,10 @@ editRoutes.put('/ticks', async (c) => {
   if (body.targetPosition != null && !Number.isInteger(body.targetPosition)) throw new BadRequest('Bad tick');
   await requireItem(c.env.DB, body.itemId);
   const tick = { itemId: body.itemId, kind: body.kind, character: body.character, targetPosition: body.targetPosition ?? null };
-  await (body.ticked ? tickStmt(c.env.DB, tick, officerName(c.get('viewer')), c.get('now')) : untickStmt(c.env.DB, tick)).run();
+  const who = officerName(c.get('viewer'));
+  await c.env.DB.batch([
+    body.ticked ? tickStmt(c.env.DB, tick, who, c.get('now')) : untickStmt(c.env.DB, tick),
+    auditStmt(c.env.DB, who, body.ticked ? 'tick.set' : 'tick.clear', `item:${body.itemId}`, null, tick, c.get('now')),
+  ]);
   return c.json({ ok: true });
 });

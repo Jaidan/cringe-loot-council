@@ -101,6 +101,24 @@ describe('other edits', () => {
     expect((await put('/api/ticks', { itemId: 1, kind: 'add', character: 'A', targetPosition: 1, ticked: true }, cookie)).status).toBe(200);
     expect((await state()).ticks).toEqual([{ itemId: 1, kind: 'add', character: 'A', targetPosition: 1 }]);
   });
+  test('item update merges: omitted ilvl and quality are kept', async () => {
+    await put('/api/items/7', { name: 'Gem', raid: 'Hyjal Summit', boss: 'Bandalar', ilvl: 70, quality: 'legendary', tokenFor: [3] }, cookie);
+    expect((await put('/api/items/7', { name: 'Gem 2', boss: 'Bandalar', slot: 'Neck' }, cookie)).status).toBe(200);
+    expect((await state()).items.find((i: any) => i.itemId === 7)).toMatchObject({ name: 'Gem 2', slot: 'Neck', ilvl: 70, quality: 'legendary', tokenFor: [3], raid: 'Hyjal Summit', isManual: true });
+  });
+  test('item update validates field types', async () => {
+    const ok = { name: 'X', raid: 'Hyjal Summit', boss: 'B' };
+    for (const bad of [{ tokenFor: 'nope' }, { tokenFor: [0] }, { tokenFor: [1.5] }, { ilvl: 'x' }, { quality: 5 }, { slot: 3 }, { name: '' }]) {
+      expect((await put('/api/items/8', { ...ok, ...bad }, cookie)).status).toBe(400);
+    }
+  });
+  test('tick writes are audited in the same batch', async () => {
+    const n = async () => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action LIKE 'tick.%'`).first<{ n: number }>())!.n;
+    const before = await n();
+    await put('/api/ticks', { itemId: 1, kind: 'add', character: 'A', targetPosition: 1, ticked: true }, cookie);
+    await put('/api/ticks', { itemId: 1, kind: 'add', character: 'A', targetPosition: 1, ticked: false }, cookie);
+    expect(await n()).toBe(before + 2);
+  });
 });
 
 describe('guard regressions', () => {
