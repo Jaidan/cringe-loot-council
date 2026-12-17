@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Velgah", "class": "Mage", "spec": "Fire", "archetype": "DPS", "is_alt": 0, "raid_group_name": "Hyjal 20",
+    "wishlist": [
+      { "item_id": 278208, "name": "Seed of Eternity", "pivot": { "order": 1, "is_offspec": 0, "is_received": 0, "list_number": 1 } },
+      { "item_id": 278519, "name": "Votive Ring", "pivot": { "order": 4, "is_offspec": 1, "is_received": 0, "list_number": 1 } },
+      { "item_id": 278203, "name": "Moonwoven Leggings", "pivot": { "order": 2, "is_offspec": 0, "is_received": 1, "list_number": 1 } }
+    ],
+    "prios": [ { "item_id": 278208, "name": "Seed of Eternity", "pivot": { "order": 2, "is_received": 0 } } ],
+    "received": [ { "item_id": 278203, "name": "Moonwoven Leggings", "pivot": { "received_at": "2026-12-12 21:14:03", "is_offspec": 0 } } ]
+  },
+  { "name": "Fuzzytooth", "class": "Hunter", "spec": "Marksmanship", "is_alt": false, "raid_group_name": "hyjal 20", "wishlist": [], "prios": [], "received": [] },
+  { "name": "Bankalt", "class": "Mage", "spec": "Frost", "is_alt": 1, "raid_group_name": "Hyjal 20", "wishlist": [], "prios": [], "received": [] },
+  { "name": "Tenman", "class": "Rogue", "spec": "Combat", "is_alt": 0, "raid_group_name": "Barrow A", "wishlist": [], "prios": [], "received": [] },
+  { "name": "Healbot", "class": "Priest", "spec": "Holy", "is_alt": 0, "raid_group_name": "Hyjal 20", "wishlist": [], "prios": [], "received": [] }
+]
