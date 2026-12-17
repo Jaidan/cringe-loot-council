@@ -2,6 +2,7 @@ import { BadRequest, newApp } from './app';
 import { checkWrite, resolveViewer } from './auth';
 import type { Env } from './env';
 import { editRoutes } from './routes/edits';
+import { importRoutes } from './routes/imports';
 import { stateRoutes } from './routes/state';
 
 const api = newApp().basePath('/api');
@@ -22,7 +23,8 @@ api.onError((err, c) => {
 });
 api.route('/', stateRoutes);
 api.route('/', editRoutes);
-// Task 13 adds: api.route('/imports', importRoutes);  Task 14 adds: api.route('/exports', exportRoutes);
+api.route('/imports', importRoutes);
+// Task 14 adds: api.route('/exports', exportRoutes);
 
 export { api };
 
