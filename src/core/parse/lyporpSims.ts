@@ -38,6 +38,7 @@ export function parseLyporpHtml(html: string, simProfile: string): ParsedSims {
   if (blocks.length === 0) throw new ImportError(`The ${simProfile} page has no simmed items. Has the loot-sims page layout changed?`);
 
   const out: ParsedSims = { results: [], itemInfo: [], errors: [] };
+  if (!metricMatch) out.errors.push(`${simProfile}: could not read the DPS/TPS metric, assuming dps`);
   const seen = new Set<number>();
   blocks.forEach((b, i) => {
     const id = Number(/item=(\d+)/.exec(b)?.[1]);
@@ -60,7 +61,7 @@ export function parseLyporpHtml(html: string, simProfile: string): ParsedSims {
 export function parseLyporpJson(text: string): ParsedSims {
   let data: any;
   try { data = JSON.parse(text); } catch { throw new ImportError('Expected the loot-sims JSON export (file is not valid JSON).'); }
-  if (!data || typeof data.profiles !== 'object') throw new ImportError('Expected the loot-sims JSON export with a "profiles" object.');
+  if (!data || typeof data.profiles !== 'object' || data.profiles === null || Array.isArray(data.profiles)) throw new ImportError('Expected the loot-sims JSON export with a "profiles" object.');
   const out: ParsedSims = { results: [], itemInfo: [], errors: [] };
   const infoSeen = new Set<number>();
   for (const [simProfile, p] of Object.entries<any>(data.profiles)) {
