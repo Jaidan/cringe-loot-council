@@ -88,6 +88,13 @@ describe('other edits', () => {
     const s = await state();
     expect([s.settings.contestedAt, s.settings.weightCap, s.settingsVersion]).toEqual([3, 2, 1]);
   });
+  test('settings reject wrong types and unknown keys', async () => {
+    for (const bad of [{ pos1: 'x' }, { pos1: null }, { nope: 1 }, { raid: 5 }, { raidGroupName: null }]) {
+      expect((await put('/api/settings', { settings: bad, version: 1 }, cookie)).status).toBe(400);
+    }
+    const s = await state();
+    expect([s.settings.pos1, s.settingsVersion]).toEqual([1, 1]);
+  });
   test('manual item edit and ticks', async () => {
     expect((await put('/api/items/2', { name: 'New Drop', raid: 'Hyjal Summit', boss: 'Bandalar', slot: 'Neck' }, cookie)).status).toBe(200);
     expect((await state()).items.find((i: any) => i.itemId === 2)).toMatchObject({ name: 'New Drop', isManual: true, slot: 'Neck' });

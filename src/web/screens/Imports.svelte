@@ -5,12 +5,15 @@
   type Card = { kind: ImportKind; text: string; filename: string; preview: ImportResult | null; error: string | null; busy: boolean };
   const blank = (kind: ImportKind): Card => ({ kind, text: '', filename: '', preview: null, error: null, busy: false });
   let cards = $state<Record<string, Card>>({ loot: blank('loot-csv'), chars: blank('tmb-characters'), sims: blank('lyporp-fetch') });
+  const MAX_ERRORS = 20;
   const officer = $derived(store.me.officer);
   const group = $derived(store.snapshot!.settings.raidGroupName);
 
   async function pick(key: string, kind: ImportKind, e: Event) {
-    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    const input = e.currentTarget as HTMLInputElement;
+    const f = input.files?.[0];
     if (!f) return;
+    input.value = ''; // so picking the same file again fires change
     cards[key] = { ...blank(kind), text: await f.text(), filename: f.name };
     await preview(key);
   }
@@ -26,9 +29,9 @@
     try {
       const r = await api.importApply(c.kind, c.text, c.filename);
       store.say(`Imported: ${r.summary[0]}`);
-      cards[key] = blank(c.kind);
-      await store.load();
-    } catch (e) { c.error = (e as Error).message; c.busy = false; }
+    } catch (e) { c.error = (e as Error).message; c.busy = false; return; }
+    cards[key] = blank(c.kind);
+    try { await store.load(); } catch (e) { store.say(`Imported, but reloading failed: ${(e as Error).message}`); }
   }
   async function fetchSims() { cards.sims = { ...blank('lyporp-fetch') }; await preview('sims'); }
 
@@ -50,7 +53,7 @@
   {#if c.error}<p class="tag warn">{c.error}</p>{/if}
   {#if c.preview}
     <ul class="summary">{#each c.preview.summary as line}<li>{line}</li>{/each}</ul>
-    {#if c.preview.errors.length}<details><summary class="tag todo">{c.preview.errors.length} rows could not be read</summary><ul>{#each c.preview.errors as e}<li class="muted">{e}</li>{/each}</ul></details>{/if}
+    {#if c.preview.errors.length}<details><summary class="tag todo">{c.preview.errors.length} rows could not be read</summary><ul>{#each c.preview.errors.slice(0, MAX_ERRORS) as e}<li class="muted">{e}</li>{/each}{#if c.preview.errors.length > MAX_ERRORS}<li class="muted">…and {c.preview.errors.length - MAX_ERRORS} more</li>{/if}</ul></details>{/if}
     <button class="btn" disabled={c.busy} onclick={() => apply(key)}>Apply</button>
   {/if}
 {/snippet}

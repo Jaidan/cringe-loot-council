@@ -26,13 +26,13 @@
             <td class="muted">{c.tmbSpec ?? '—'}</td>
             <td>
               <select aria-label={`Sim profile for ${c.name}`} disabled={!officer} value={c.simProfile ?? ''}
-                onchange={(e) => store.saveCharacter(c.name, { simProfile: (e.currentTarget as HTMLSelectElement).value || null })}>
+                onchange={async (e) => { const el = e.currentTarget as HTMLSelectElement; if (!(await store.saveCharacter(c.name, { simProfile: el.value || null }))) el.value = c.simProfile ?? ''; }}>
                 <option value="">None (healer / not simmed)</option>
                 {#each SIM_PROFILES as p}<option value={p}>{p}</option>{/each}
               </select>
             </td>
             <td><input type="checkbox" aria-label={`${c.name} active`} checked={c.active} disabled={!officer}
-              onchange={(e) => store.saveCharacter(c.name, { active: (e.currentTarget as HTMLInputElement).checked })}></td>
+              onchange={async (e) => { const el = e.currentTarget as HTMLInputElement; if (!(await store.saveCharacter(c.name, { active: el.checked }))) el.checked = c.active; }}></td>
             <td>
               {#if !c.simProfile && !wishers.has(nameKey(c.name))}<span class="tag warn">Can't be scored</span>
               {:else if !c.simProfile}<span class="tag todo">Wishlist only</span>{/if}

@@ -11,8 +11,16 @@
   const behind = $derived(new Set(report.behind));
   const tone = (n: string) => (ahead.has(n) ? 'var(--warn)' : behind.has(n) ? 'var(--todo)' : 'var(--gold)');
 
-  let w = $state({ pos1: 0, pos2: 0, pos3: 0, posRest: 0 });
-  $effect(() => { w = { pos1: settings.pos1, pos2: settings.pos2, pos3: settings.pos3, posRest: settings.posRest }; });
+  const pick = (x: typeof settings) => ({ pos1: x.pos1, pos2: x.pos2, pos3: x.pos3, posRest: x.posRest });
+  let w = $state(pick(store.snapshot!.settings));
+  // Reset only when the saved weights change or a write conflicted, never on a reload after a failed save.
+  let lastJson = JSON.stringify(pick(store.snapshot!.settings));
+  let lastConflicts = store.conflicts;
+  $effect(() => {
+    const j = JSON.stringify(pick(settings)), c = store.conflicts;
+    if (j !== lastJson || c !== lastConflicts) { w = pick(settings); lastJson = j; lastConflicts = c; }
+  });
+  const weightsInvalid = $derived(!Object.values(w).every((v) => Number.isFinite(v)));
   const weightsDirty = $derived(w.pos1 !== settings.pos1 || w.pos2 !== settings.pos2 || w.pos3 !== settings.pos3 || w.posRest !== settings.posRest);
 </script>
 
@@ -68,12 +76,12 @@
     <section class="panel" style="margin-top:16px">
       <h3 style="margin-bottom:10px">Position weights <span class="muted" style="font-weight:500">· tunable</span></h3>
       <div class="weights">
-        <label>#1<input type="number" step="0.05" min="0" bind:value={w.pos1} disabled={!store.me.officer}></label>
-        <label>#2<input type="number" step="0.05" min="0" bind:value={w.pos2} disabled={!store.me.officer}></label>
-        <label>#3<input type="number" step="0.05" min="0" bind:value={w.pos3} disabled={!store.me.officer}></label>
-        <label>#4+<input type="number" step="0.05" min="0" bind:value={w.posRest} disabled={!store.me.officer}></label>
+        <label>#1<input type="number" step="any" min="0" bind:value={w.pos1} disabled={!store.me.officer} aria-invalid={!Number.isFinite(w.pos1)}></label>
+        <label>#2<input type="number" step="any" min="0" bind:value={w.pos2} disabled={!store.me.officer} aria-invalid={!Number.isFinite(w.pos2)}></label>
+        <label>#3<input type="number" step="any" min="0" bind:value={w.pos3} disabled={!store.me.officer} aria-invalid={!Number.isFinite(w.pos3)}></label>
+        <label>#4+<input type="number" step="any" min="0" bind:value={w.posRest} disabled={!store.me.officer} aria-invalid={!Number.isFinite(w.posRest)}></label>
       </div>
-      {#if store.me.officer && weightsDirty}<button class="btn" style="margin-top:10px" onclick={() => store.saveSettings(w)}>Save weights</button>{/if}
+      {#if store.me.officer && weightsDirty}<button class="btn" style="margin-top:10px" disabled={weightsInvalid} onclick={() => store.saveSettings(w)}>Save weights</button>{#if weightsInvalid}<span class="tag warn" role="alert" style="margin-left:8px">Enter a number in every weight</span>{/if}{/if}
     </section>
   </aside>
 </div>
@@ -91,5 +99,6 @@
   .weights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .weights label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
   .weights input { width: 100%; font-family: var(--font-num); }
+  .weights input[aria-invalid="true"] { border-color: var(--warn); }
   @media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
 </style>

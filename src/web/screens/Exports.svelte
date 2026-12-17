@@ -4,18 +4,25 @@
   import { store } from '../lib/store.svelte';
 
   let gargul = $state(''), checklist = $state<ChecklistItem[]>([]);
-  async function refresh() { [gargul, checklist] = await Promise.all([api.gargul(), api.checklist()]); }
+  // A counter keeps an older response from overwriting a newer one.
+  let req = 0;
+  async function refresh() {
+    const mine = ++req;
+    const [g, c] = await Promise.all([api.gargul(), api.checklist()]);
+    if (mine === req) { gargul = g; checklist = c; }
+  }
   // Runs on mount and again whenever the snapshot reloads (after any write).
   $effect(() => { void store.snapshot; refresh().catch((e) => store.say(e instanceof Error ? e.message : 'Could not load exports')); });
 
   async function copy() {
     try { await navigator.clipboard.writeText(gargul); store.say('Copied. In game: /gl tmb, paste, Import.'); } catch { store.say('Could not copy. Select the text and copy it by hand.'); }
   }
-  async function tick(it: ChecklistItem, s: ChecklistStep, ticked: boolean) {
+  async function tick(it: ChecklistItem, s: ChecklistStep, el: HTMLInputElement) {
+    const ticked = el.checked;
     try {
       await api.tick({ itemId: it.itemId, kind: s.kind, character: s.character, targetPosition: s.to, ticked });
       await refresh();
-    } catch (e) { store.say(e instanceof Error ? e.message : 'Could not save tick'); await refresh().catch(() => {}); }
+    } catch (e) { el.checked = !ticked; store.say(e instanceof Error ? e.message : 'Could not save tick'); await refresh().catch(() => {}); }
   }
   const describe = (s: ChecklistStep) =>
     s.kind === 'add' ? `Add ${s.character} at #${s.to}` : s.kind === 'move' ? `Move ${s.character} from #${s.from} to #${s.to}` : `Remove ${s.character} (was #${s.from})`;
@@ -42,7 +49,7 @@
       <h3 class="item-name" style="margin:12px 0 6px">{it.name}</h3>
       <ul class="steps">
         {#each it.steps as s}
-          <li><label><input type="checkbox" checked={s.ticked} disabled={!store.me.officer} onchange={(e) => tick(it, s, (e.currentTarget as HTMLInputElement).checked)}> <span class:done={s.ticked}>{describe(s)}</span></label></li>
+          <li><label><input type="checkbox" checked={s.ticked} disabled={!store.me.officer} onchange={(e) => tick(it, s, e.currentTarget as HTMLInputElement)}> <span class:done={s.ticked}>{describe(s)}</span></label></li>
         {/each}
       </ul>
     {/each}

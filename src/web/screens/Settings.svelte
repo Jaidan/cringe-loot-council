@@ -14,8 +14,16 @@
   // The Worker rejects negatives, and contestedAt / weightCap at or below 0.
   const MIN_OF: Partial<Record<Key, number>> = { contestedAt: 0.01, weightCap: 0.01 };
   const current = $derived(store.snapshot!.settings);
-  let form = $state<Settings>({ ...DEFAULT_SETTINGS });
-  $effect(() => { form = { ...current }; });
+  let form = $state<Settings>({ ...store.snapshot!.settings });
+  // Reset the form only when the saved values change or a write conflicted, never on a reload after a failed save.
+  let lastJson = JSON.stringify(store.snapshot!.settings);
+  let lastConflicts = store.conflicts;
+  $effect(() => {
+    const j = JSON.stringify(current), c = store.conflicts;
+    if (j !== lastJson || c !== lastConflicts) { form = { ...current }; lastJson = j; lastConflicts = c; }
+  });
+  // A cleared number input binds null; the Worker would reject it, so block Save instead.
+  const invalid = $derived((Object.keys(DEFAULT_SETTINGS) as Key[]).filter((k) => typeof DEFAULT_SETTINGS[k] === 'number' && !Number.isFinite(form[k])));
   const changed = $derived(Object.fromEntries((Object.keys(form) as Key[]).filter((k) => form[k] !== current[k]).map((k) => [k, form[k]])) as Partial<Settings>);
   const officer = $derived(store.me.officer);
 </script>
@@ -29,7 +37,7 @@
         {#each g.fields as [key, label]}
           <label>{label}
             {#if typeof DEFAULT_SETTINGS[key] === 'number'}
-              <input type="number" step="0.05" min={MIN_OF[key] ?? 0} bind:value={form[key] as number} disabled={!officer}>
+              <input type="number" step="any" min={MIN_OF[key] ?? 0} bind:value={form[key] as number} disabled={!officer} aria-invalid={invalid.includes(key)}>
             {:else}
               <input type="text" bind:value={form[key] as string} disabled={!officer}>
             {/if}
@@ -41,8 +49,9 @@
   {/each}
   {#if officer}
     <div style="display:flex;gap:8px">
-      <button class="btn" disabled={Object.keys(changed).length === 0} onclick={() => store.saveSettings(changed)}>Save settings</button>
+      <button class="btn" disabled={Object.keys(changed).length === 0 || invalid.length > 0} onclick={() => store.saveSettings(changed)}>Save settings</button>
       <button class="btn ghost" onclick={() => (form = { ...DEFAULT_SETTINGS })}>Reset to defaults</button>
+      {#if invalid.length}<span class="tag warn" role="alert">Enter a number in every highlighted field</span>{/if}
     </div>
   {/if}
 </main></div>
@@ -50,5 +59,6 @@
 <style>
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  input[aria-invalid="true"] { border-color: var(--warn); }
   .hint { font-size: 12px; }
 </style>
