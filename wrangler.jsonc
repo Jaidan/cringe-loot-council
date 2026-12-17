@@ -3,6 +3,9 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
+  // Served only through the lyporp.com route: no public *.workers.dev or preview URLs.
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": { "directory": "./dist/web", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [{ "binding": "DB", "database_name": "loot-council", "database_id": "local-dev-placeholder", "migrations_dir": "migrations" }],
   "vars": {

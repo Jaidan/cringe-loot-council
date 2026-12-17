@@ -6,6 +6,7 @@
     "dev:web": "vite",
     "build": "vite build",
     "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
     "test:core": "vitest run --config vitest.config.ts",
     "test:worker": "node -e \"require('fs').mkdirSync('dist/web',{recursive:true})\" && vitest run --config vitest.worker.config.ts",
     "test": "npm run test:core && npm run test:worker",
