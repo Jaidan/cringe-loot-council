@@ -4,7 +4,7 @@
     {
       "id": 0,
       "subject": "Task 0: Scaffold the project",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** A buildable, testable TypeScript repo with Worker, Svelte web, and two Vitest configs.\n\n**Files:**\n- Create: `package.json`, `tsconfig.base.json`, `tsconfig.json`, `tsconfig.node.json`, `src/web/tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `vitest.worker.config.ts`, `wrangler.jsonc`, `.gitignore`, `src/core/version.ts`, `tests/core/smoke.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `npm run test:core` runs and passes the smoke test\n- [ ] `npm run typecheck` exits 0\n- [ ] `node_modules/`, `dist/`, `.wrangler/` are git-ignored\n\n**Verify:** `npm run test:core && npm run typecheck` \u2192 1 test passed, no type errors\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 0: Scaffold the project\".\n\n```json:metadata\n{\"files\": [\"package.json\", \"tsconfig.base.json\", \"tsconfig.json\", \"tsconfig.node.json\", \"src/web/tsconfig.json\", \"vite.config.ts\", \"vitest.config.ts\", \"vitest.worker.config.ts\", \"wrangler.jsonc\", \"src/core/version.ts\", \"tests/core/smoke.test.ts\"], \"verifyCommand\": \"`npm run test:core && npm run typecheck` \\u2192 1 test passed, no type errors\", \"acceptanceCriteria\": [\"`npm run test:core` runs and passes the smoke test\", \"`npm run typecheck` exits 0\", \"`node_modules/`, `dist/`, `.wrangler/` are git-ignored\"], \"modelTier\": \"mechanical\"}\n```"
     },
     {
@@ -211,5 +211,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-17T05:55:35.529647+00:00"
+  "lastUpdated": "2026-12-17T06:15:15.853269+00:00"
 }
