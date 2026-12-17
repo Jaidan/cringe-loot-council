@@ -10,7 +10,7 @@
     {
       "id": 1,
       "subject": "Task 1: Core types, settings, names and index",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Shared domain types, default settings, case-insensitive name keys, and a lookup index over a snapshot.\n\n**Files:**\n- Create: `src/core/types.ts`, `src/core/settings.ts`, `src/core/names.ts`, `src/core/index.ts`, `tests/core/helpers.ts`, `tests/core/index.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `DEFAULT_SETTINGS` holds every spec default exactly\n- [ ] `mergeSettings` fills missing keys from defaults and ignores unknown keys\n- [ ] `buildIndex` finds sim results, wishlist entries and received rows case-insensitively by character name\n\n**Verify:** `npm run test:core -- index` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 1: Core types, settings, names and index\".\n\n```json:metadata\n{\"files\": [\"src/core/types.ts\", \"src/core/settings.ts\", \"src/core/names.ts\", \"src/core/index.ts\", \"tests/core/helpers.ts\", \"tests/core/index.test.ts\"], \"verifyCommand\": \"`npm run test:core -- index` \\u2192 all pass\", \"acceptanceCriteria\": [\"`DEFAULT_SETTINGS` holds every spec default exactly\", \"`mergeSettings` fills missing keys from defaults and ignores unknown keys\", \"`buildIndex` finds sim results, wishlist entries and received rows case-insensitively by character name\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         0
@@ -19,7 +19,7 @@
     {
       "id": 2,
       "subject": "Task 2: CSV helpers and the TMB loot CSV parser",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Parse TMB's public Forever loot CSV into `Item` rows, rejecting HTML (login pages) and wrong headers.\n\n**Files:**\n- Create: `src/core/parse/csv.ts`, `src/core/parse/errors.ts`, `src/core/parse/tmbLootCsv.ts`, `tests/core/csv.test.ts`, `tests/core/tmbLootCsv.test.ts`, `tests/fixtures/tmb-forever-loot.csv`\n\n**Acceptance Criteria:**\n- [ ] `parseCsv` handles quoted fields with commas, doubled quotes and CRLF; `toCsv` round-trips\n- [ ] The real fixture parses to exactly 206 Hyjal Summit items (286 total) with no row errors\n- [ ] HTML input throws `ImportError` mentioning \"web page\"; a wrong header throws naming the expected header\n\n**Verify:** `npm run test:core -- csv tmbLootCsv` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 2: CSV helpers and the TMB loot CSV parser\".\n\n```json:metadata\n{\"files\": [\"src/core/parse/csv.ts\", \"src/core/parse/errors.ts\", \"src/core/parse/tmbLootCsv.ts\", \"tests/core/csv.test.ts\", \"tests/core/tmbLootCsv.test.ts\", \"tests/fixtures/tmb-forever-loot.csv\"], \"verifyCommand\": \"`npm run test:core -- csv tmbLootCsv` \\u2192 all pass\", \"acceptanceCriteria\": [\"`parseCsv` handles quoted fields with commas, doubled quotes and CRLF; `toCsv` round-trips\", \"The real fixture parses to exactly 206 Hyjal Summit items (286 total) with no row errors\", \"HTML input throws `ImportError` mentioning \\\"web page\\\"; a wrong header throws naming the expected header\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1
@@ -28,7 +28,7 @@
     {
       "id": 3,
       "subject": "Task 3: TMB characters-with-items parser and sim-profile ...",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Turn TMB's characters-with-items JSON into roster, wishlist, prio-snapshot and received rows for the configured raid group, and guess each raider's Lyporp sim profile.\n\n**Files:**\n- Create: `src/core/parse/tmbCharacters.ts`, `src/core/specMap.ts`, `tests/core/tmbCharacters.test.ts`, `tests/core/specMap.test.ts`, `tests/fixtures/tmb-characters.json`\n\n**Acceptance Criteria:**\n- [ ] Alts (`is_alt` true) and characters whose `raid_group_name` differs (case-insensitive) from the setting are skipped and counted; an empty setting keeps every non-alt\n- [ ] Wishlist rows come from `wishlist[]` excluding `pivot.is_received`; rank = `pivot.order`; prios come from `prios[]` with `isReceived`; received rows come from `received[]` with `receivedAt` = date part of `pivot.received_at`\n- [ ] `guessSimProfile('Warrior','Fury')` = `warrior-fury`; healers and unknowns return null\n- [ ] HTML input throws `ImportError`; a non-array JSON throws naming the expected export\n\n**Verify:** `npm run test:core -- tmbCharacters specMap` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 3: TMB characters-with-items parser and sim-profile guessing\".\n\n```json:metadata\n{\"files\": [\"src/core/parse/tmbCharacters.ts\", \"src/core/specMap.ts\", \"tests/core/tmbCharacters.test.ts\", \"tests/core/specMap.test.ts\", \"tests/fixtures/tmb-characters.json\"], \"verifyCommand\": \"`npm run test:core -- tmbCharacters specMap` \\u2192 all pass\", \"acceptanceCriteria\": [\"Alts (`is_alt` true) and characters whose `raid_group_name` differs (case-insensitive) from the setting are skipped and counted; an empty setting keeps every non-alt\", \"Wishlist rows come from `wishlist[]` excluding `pivot.is_received`; rank = `pivot.order`; prios come from `prios[]` with `isReceived`; received rows come from `received[]` with `receivedAt` = date part of `pivot.received_at`\", \"`guessSimProfile('Warrior','Fury')` = `warrior-fury`; healers and unknowns return null\", \"HTML input throws `ImportError`; a non-array JSON throws naming the expected export\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1
@@ -37,7 +37,7 @@
     {
       "id": 4,
       "subject": "Task 4: Lyporp sim parser (HTML pages and JSON)",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Turn Lyporp's per-spec loot-sim pages (or a JSON export, if he provides one) into `SimResult` rows plus item details (slot, armor, ilvl, token name, boss).\n\n**Files:**\n- Create: `src/core/parse/lyporpSims.ts`, `tests/core/lyporpSims.test.ts`, `tests/fixtures/lyporp-warrior-fury.html`\n\n**Acceptance Criteria:**\n- [ ] The saved warrior-fury page parses to 285 unique items: 10 need, 24 if_free, 251 pass, metric `dps`\n- [ ] \"Shoulders of Glory\" (280903) parses as need, gain 19.6, slot \"Shoulder\", armor \"plate\", ilvl 70, token \"Corrupted Pauldrons of the Harbinger\", boss \"Kathris the Haunted\", raid \"Hyjal Summit\"\n- [ ] \"Riptide Pendant\" (278933) parses as if_free, gain 4.8, slot \"Neck\", armor null, token null\n- [ ] HTML entities in names are decoded; the JSON format below parses to the same shapes\n- [ ] A page with no `ls-item` blocks throws `ImportError`\n\n**Verify:** `npm run test:core -- lyporpSims` \u2192 all pass\n\nFull steps and code: docs/superpowers/plans/2026-12-16-loot-council.md \u2192 \"Task 4: Lyporp sim parser (HTML pages and JSON)\".\n\n```json:metadata\n{\"files\": [\"src/core/parse/lyporpSims.ts\", \"tests/core/lyporpSims.test.ts\", \"tests/fixtures/lyporp-warrior-fury.html\"], \"verifyCommand\": \"`npm run test:core -- lyporpSims` \\u2192 all pass\", \"acceptanceCriteria\": [\"The saved warrior-fury page parses to 285 unique items: 10 need, 24 if_free, 251 pass, metric `dps`\", \"\\\"Shoulders of Glory\\\" (280903) parses as need, gain 19.6, slot \\\"Shoulder\\\", armor \\\"plate\\\", ilvl 70, token \\\"Corrupted Pauldrons of the Harbinger\\\", boss \\\"Kathris the Haunted\\\", raid \\\"Hyjal Summit\\\"\", \"\\\"Riptide Pendant\\\" (278933) parses as if_free, gain 4.8, slot \\\"Neck\\\", armor null, token null\", \"HTML entities in names are decoded; the JSON format below parses to the same shapes\", \"A page with no `ls-item` blocks throws `ImportError`\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1
@@ -211,5 +211,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-17T06:15:15.853269+00:00"
+  "lastUpdated": "2026-12-17T06:20:40.730126+00:00"
 }
