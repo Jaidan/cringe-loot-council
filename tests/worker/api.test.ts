@@ -9,6 +9,20 @@ beforeAll(async () => {
   await env.DB.prepare(`INSERT INTO characters (name,class,updated_at) VALUES ('A','warrior','x'),('B','hunter','x')`).run();
 });
 
+describe('response hardening', () => {
+  test('API, static asset and redirect responses carry frame-ancestors and nosniff', async () => {
+    for (const r of [
+      await SELF.fetch(`${BASE}/api/me`),
+      await SELF.fetch(`${BASE}/index.html`),
+      await SELF.fetch(`${ORIGIN}/cringe/loot-council`, { redirect: 'manual' }),
+      await SELF.fetch(`${ORIGIN}/other`),
+    ]) {
+      expect(r.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'self'");
+      expect(r.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    }
+  });
+});
+
 describe('routing', () => {
   test('outside base is 404, bare base redirects', async () => {
     expect((await SELF.fetch(`${ORIGIN}/other`)).status).toBe(404);

@@ -31,16 +31,28 @@ api.route('/exports', exportRoutes);
 
 export { api };
 
+/** No script-src CSP: the page needs Google Fonts and the Wowhead tooltips script. */
+function hardened(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('Content-Security-Policy', "frame-ancestors 'self'");
+  out.headers.set('X-Content-Type-Options', 'nosniff');
+  return out;
+}
+
+async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(req.url);
+  const base = env.BASE_PATH.replace(/\/$/, '');
+  if (url.pathname === base) return new Response(null, { status: 301, headers: { Location: `${base}/` } });
+  if (!url.pathname.startsWith(`${base}/`)) return new Response('Not found', { status: 404 });
+  const inner = new URL(req.url);
+  inner.pathname = url.pathname.slice(base.length);
+  const forwarded = new Request(inner, req);
+  if (inner.pathname.startsWith('/api/')) return api.fetch(forwarded, env, ctx);
+  return env.ASSETS.fetch(forwarded);
+}
+
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const url = new URL(req.url);
-    const base = env.BASE_PATH.replace(/\/$/, '');
-    if (url.pathname === base) return new Response(null, { status: 301, headers: { Location: `${base}/` } });
-    if (!url.pathname.startsWith(`${base}/`)) return new Response('Not found', { status: 404 });
-    const inner = new URL(req.url);
-    inner.pathname = url.pathname.slice(base.length);
-    const forwarded = new Request(inner, req);
-    if (inner.pathname.startsWith('/api/')) return api.fetch(forwarded, env, ctx);
-    return env.ASSETS.fetch(forwarded);
+    return hardened(await route(req, env, ctx));
   },
 } satisfies ExportedHandler<Env>;
