@@ -4,6 +4,8 @@
   import { store } from './lib/store.svelte';
   import Fairness from './screens/Fairness.svelte';
   import Items from './screens/Items.svelte';
+  import Roster from './screens/Roster.svelte';
+  import Settings from './screens/Settings.svelte';
   import Placeholder from './screens/Placeholder.svelte';
 
   const TABS = [['items', 'Items'], ['fairness', 'Fairness'], ['roster', 'Roster'], ['imports', 'Imports'], ['exports', 'Exports'], ['settings', 'Settings']] as const;
@@ -65,6 +67,8 @@
 {:else}
   {#if tab === 'items'}<Items />
   {:else if tab === 'fairness'}<Fairness />
+  {:else if tab === 'roster'}<Roster />
+  {:else if tab === 'settings'}<Settings />
   {:else}{#key tab}<Placeholder name={TABS.find(([k]) => k === tab)![1]} />{/key}{/if}
 {/if}
 
