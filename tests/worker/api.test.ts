@@ -79,6 +79,7 @@ describe('other edits', () => {
     expect((await put('/api/settings', { settings: { pos2: 0.7 }, version: 0 }, cookie)).status).toBe(409);
     const s = await state();
     expect([s.settings.pos2, s.settingsVersion]).toEqual([0.6, 1]);
+    expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action='settings.save'`).first<{ n: number }>())!.n).toBe(1);
   });
   test('settings reject zero/negative values', async () => {
     for (const bad of [{ contestedAt: 0 }, { weightCap: 0 }, { contestedAt: -1 }, { weightCap: -2 }, { pos3: -0.1 }, { aheadAt: -5 }]) {
@@ -99,6 +100,7 @@ describe('guard regressions', () => {
   const anon = (path: string) => SELF.fetch(`${BASE}${path}`, { method: 'PUT', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
   test('paths ending in /login are still guarded', async () => {
     const before = (await env.DB.prepare('SELECT COUNT(*) AS n FROM audit_log').first<{ n: number }>())!.n;
+    const decBefore = (await env.DB.prepare('SELECT COUNT(*) AS n FROM decisions').first<{ n: number }>())!.n;
     await env.DB.prepare(`INSERT INTO characters (name,class,updated_at) VALUES ('Login','mage','x')`).run();
     for (const p of ['/api/characters/login', '/api/decisions/login', '/api/characters/Login']) {
       expect([401, 403]).toContain((await anon(p)).status);
@@ -106,7 +108,7 @@ describe('guard regressions', () => {
     const row = await env.DB.prepare(`SELECT sim_profile, active FROM characters WHERE name = 'Login'`).first();
     expect(row).toEqual({ sim_profile: null, active: 1 });
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM audit_log').first<{ n: number }>())!.n).toBe(before);
-    expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM decisions WHERE item_id IS NULL`).first<{ n: number }>())!.n).toBe(0);
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM decisions').first<{ n: number }>())!.n).toBe(decBefore);
   });
   test('logout needs no officer but needs origin', async () => {
     const ok = await SELF.fetch(`${BASE}/api/logout`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: '{}' });
@@ -141,4 +143,10 @@ describe('validation hardening', () => {
     expect((await put('/api/settings', { settings: { pos2: 0.9 }, version: 0 }, cookie)).status).toBe(409);
     expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action='settings.save'`).first<{ n: number }>())!.n).toBe(n);
   });
+});
+
+test('JSON null / non-object bodies are 400, not 500', async () => {
+  for (const [path, method] of [['/api/orders/1', 'PUT'], ['/api/decisions/1', 'PUT'], ['/api/characters/A', 'PUT'], ['/api/settings', 'PUT'], ['/api/ticks', 'PUT'], ['/api/items/5', 'PUT']]) {
+    for (const body of [null, 5, []]) expect((await put(path!, body, cookie, method)).status).toBe(400);
+  }
 });

@@ -16,6 +16,12 @@ async function requireItem(db: D1Database, itemId: number) {
   if (!(await db.prepare('SELECT 1 FROM items WHERE item_id = ?').bind(itemId).first())) throw new BadRequest('Unknown item');
 }
 
+async function readBody<T>(req: { json(): Promise<unknown> }): Promise<T> {
+  const b = await req.json();
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequest('Expected a JSON object');
+  return b as T;
+}
+
 const CONTESTED: Contested[] = ['yes', 'no', 'auto'];
 const KINDS: StepKind[] = ['add', 'move', 'remove'];
 
@@ -31,7 +37,7 @@ async function conflict(db: D1Database, itemId: number, officer: boolean) {
 
 editRoutes.put('/orders/:id', async (c) => {
   const itemId = Number(c.req.param('id'));
-  const body = await c.req.json<{ groups: OrderGroups; version: number }>();
+  const body = await readBody<{ groups: OrderGroups; version: number }>(c.req);
   const s = await loadSnapshot(c.env.DB);
   const known = new Map(s.characters.map((ch) => [nameKey(ch.name), ch.name]));
   if (!Number.isInteger(itemId) || itemId <= 0 || !s.items.some((i) => i.itemId === itemId)) throw new BadRequest('Unknown item');
@@ -59,7 +65,7 @@ editRoutes.put('/orders/:id', async (c) => {
 
 editRoutes.put('/decisions/:id', async (c) => {
   const itemId = Number(c.req.param('id'));
-  const body = await c.req.json<{ contested: Contested; note: string | null; version: number }>();
+  const body = await readBody<{ contested: Contested; note: string | null; version: number }>(c.req);
   if (!CONTESTED.includes(body.contested) || !Number.isInteger(body.version)) throw new BadRequest('Expected { contested, note, version }');
   const note = body.note ? String(body.note).slice(0, 2000) : null;
   await requireItem(c.env.DB, itemId);
@@ -74,7 +80,7 @@ editRoutes.put('/decisions/:id', async (c) => {
 
 editRoutes.put('/characters/:name', async (c) => {
   const name = c.req.param('name');
-  const body = await c.req.json<{ simProfile?: string | null; active?: boolean }>();
+  const body = await readBody<{ simProfile?: string | null; active?: boolean }>(c.req);
   if (body.active !== undefined && typeof body.active !== 'boolean') throw new BadRequest('active must be true or false');
   const s = await loadSnapshot(c.env.DB);
   const ch = s.characters.find((x) => nameKey(x.name) === nameKey(name));
@@ -89,7 +95,7 @@ editRoutes.put('/characters/:name', async (c) => {
 });
 
 editRoutes.put('/settings', async (c) => {
-  const body = await c.req.json<{ settings: Record<string, unknown>; version: number }>();
+  const body = await readBody<{ settings: Record<string, unknown>; version: number }>(c.req);
   if (!body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings) || !Number.isInteger(body.version)) throw new BadRequest('Expected { settings, version }');
   for (const [k, v] of Object.entries(body.settings)) {
     if (typeof v !== 'number') continue;
@@ -110,7 +116,7 @@ editRoutes.put('/settings', async (c) => {
 
 editRoutes.put('/items/:id', async (c) => {
   const itemId = Number(c.req.param('id'));
-  const body = await c.req.json<Partial<Item>>();
+  const body = await readBody<Partial<Item>>(c.req);
   if (!Number.isInteger(itemId) || itemId <= 0 || !body.name || !body.raid || !body.boss) throw new BadRequest('Expected name, raid and boss');
   const s = await loadSnapshot(c.env.DB);
   const before = s.items.find((i) => i.itemId === itemId) ?? null;
@@ -123,7 +129,7 @@ editRoutes.put('/items/:id', async (c) => {
 });
 
 editRoutes.put('/ticks', async (c) => {
-  const body = await c.req.json<{ itemId: number; kind: StepKind; character: string; targetPosition: number | null; ticked: boolean }>();
+  const body = await readBody<{ itemId: number; kind: StepKind; character: string; targetPosition: number | null; ticked: boolean }>(c.req);
   if (!KINDS.includes(body.kind) || !Number.isInteger(body.itemId) || !body.character) throw new BadRequest('Bad tick');
   if (body.targetPosition != null && !Number.isInteger(body.targetPosition)) throw new BadRequest('Bad tick');
   await requireItem(c.env.DB, body.itemId);
