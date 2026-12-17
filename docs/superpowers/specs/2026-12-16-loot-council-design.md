@@ -100,21 +100,22 @@ One repo, TypeScript throughout, three units:
 
 ## Data model (D1)
 
-- `items`: `item_id` (PK), `name`, `raid`, `boss`, `slot`, `armor_type`, `ilvl`, `quality`, `token_for` (nullable JSON array of class-piece item ids), `is_manual`, `updated_at`.
-- `characters`: `name` (PK), `class`, `tmb_spec`, `sim_profile` (nullable Lyporp slug), `active`, `updated_at`.
+- `items`: `item_id` (PK), `name`, `raid`, `boss`, `slot`, `armor_type`, `ilvl`, `quality`, `token_for` (nullable JSON array of class-piece item ids), `is_manual`, `updated_at`. Once an officer edits an item by hand (`is_manual` true), imports never overwrite it.
+- `characters`: `name` (PK), `class`, `tmb_spec`, `sim_profile` (nullable Lyporp slug), `active`, `updated_at`. The TMB import keeps only non-alt characters (`is_alt` false) whose `raid_group_name` equals the raid group name in `settings`. A raider missing from a later import is set inactive, never deleted.
 - `sim_results`: (`sim_profile`, `item_id`) PK, `rating` (need | if_free | pass), `gain`, `metric` (dps | tps).
 - `wishlist_entries`: `character`, `item_id`, `rank`, `is_offspec`, from the latest TMB import (replaced on each import).
-- `received`: `character`, `item_id`, `received_at`, `award_weight` (contention weight frozen at import time).
+- `received`: (`character`, `item_id`, `received_at`) PK, `award_weight`. Only items present in `items` are kept; other tiers' loot is ignored. Imports merge: new rows are inserted with `award_weight` = the item's contention weight at that moment, existing rows are never changed (their weight stays frozen), and rows missing from a later import are kept.
 - `tmb_prios_snapshot`: `item_id`, `character`, `rank`, from the latest TMB import (replaced on each import).
 - `decisions`: `item_id` (PK), `contested` (yes | no | auto), `note`, `version`.
-- `loot_order`: `item_id`, `position`, `character`, where tied raiders share a position; plus `version` per item (optimistic concurrency, stored on `decisions`).
+- `loot_order`: `item_id`, `position`, `character`, where tied raiders share a position. Concurrency uses `decisions.version`; `loot_order` has no version column of its own.
 - `settings`: a single row of JSON holding every tunable below.
 - `imports`: `id`, `kind`, `filename`, `uploaded_by`, `uploaded_at`, `summary`.
+- `checklist_ticks`: (`item_id`, `kind` (add | move | remove), `character`, `target_position`) PK, `ticked_by`, `ticked_at`. A tick whose step no longer appears in the recomputed checklist is ignored and removed on the next TMB import.
 - `audit_log`: `at`, `who` (officer identity from sign-in), `action`, `target`, `before`, `after`.
 
 ### Tier tokens
 
-The loot order is set on the item that actually drops. For tier pieces that is the token (e.g. "Corrupted Pauldrons of the Harbinger" from Kathris the Haunted), and Gargul and TMB key on it too. `token_for` lists the class pieces the token buys. Demand for those pieces (from sims and wishlists) is summed onto the token. Token mappings are seeded from Lyporp's sim data, which names the token for each tier piece, and can be edited by hand.
+The loot order is set on the item that actually drops. For tier pieces that is the token (e.g. "Corrupted Pauldrons of the Harbinger" from Kathris the Haunted), and Gargul and TMB key on it too. `token_for` lists the class pieces the token buys. A raider's demand for the token is the max of their demand over its pieces; the token's contested score then sums over raiders as for any item. Token mappings are seeded from Lyporp's sim data, which names the token for each tier piece, and can be edited by hand.
 
 ### Sim profiles
 
@@ -143,15 +144,16 @@ Officers preset every contested item's loot order before loot drops. Fairness ch
 - Contention weight of an item = min(`weightCap` (2.0), max(`weightFloor` (0.1), contested score / `contestedAt`)).
 - Position weight: #1 = `pos1` (1.0), #2 = `pos2` (0.5), #3 = `pos3` (0.25), #4 and lower = `posRest` (0.10). Raiders tied across positions k..m each get the average of those positions' weights.
 - Position value = contention weight × position weight.
-- Received items count as position #1 at their frozen `award_weight` and leave the order.
-- A raider's fairness score is the sum of their position values over contested items plus their received items.
+- Effective positions: in each order, received and inactive raiders are skipped and the rest are renumbered (old #2 becomes #1 once #1 has received the item). Fairness, suggestions and the Gargul export all use effective positions.
+- Received items count as position #1 at their frozen `award_weight`, whether or not the item was contested (an uncontested item's weight is near `weightFloor`).
+- A raider's fairness score is the sum of their position values over contested items with an order, plus their received items.
 - Roster average is the mean over active raiders. Outliers: above `aheadAt` × average (1.5) is "well ahead"; below `behindAt` × average (0.5) is "well behind".
 - What-if: for a proposed drag in a loot order, `core` returns the score change for every raider whose position changes, and the UI shows it before the drop is committed.
 - The position curve is a starting guess and is expected to be tuned after the first real session.
 
 ## Loot orders
 
-- Only items whose effective contested state is yes have a loot order.
+- Only items whose effective contested state is yes have a loot order. Saving an order on an item set to auto changes it to yes, so a later score change can't silently drop the order. If an officer sets an item to no, its order is kept but hidden, and it's left out of exports and fairness until the item is set back to yes.
 - New orders start from a suggestion: raiders with demand > 0, sorted by demand (high first), then fairness score (low first), then sim gain (high first). Officers then drag, tie, and remove freely. The tool never reorders a saved order by itself.
 - When an import shows a raider received an item, they're shown struck through ("Received Dec 12") and left out of exports.
 - Saves send the item's `version`. If another officer saved first, the save is rejected with the latest order so the officer can redo the change on it.
@@ -160,11 +162,11 @@ Officers preset every contested item's loot order before loot drops. Fairness ch
 
 All screens are read-only unless the visitor is a signed-in officer.
 
-1. **Items** (main, layout A): filter chips (contested, needs discussion, undecided), boss filter and search. Tables per boss with columns Item, Slot, Demand (bar + score) and Want (count). Selecting a row opens the drawer:
+1. **Items** (main, layout A): filter chips (contested = effective yes; needs discussion = the disagreement flag; undecided = `contested` still auto), boss filter and search. Tables per boss with columns Item, Slot, Demand (bar + score) and Want (count). Selecting a row opens the drawer:
    - contested toggle (contested / not contested / auto);
    - loot order with drag, ties and received entries, plus live fairness deltas while dragging;
    - who wants it, with sim rating and gain, wishlist rank, and disagreement flags;
-   - officer note.
+   - officer note (officers only; not shown in the read-only view).
 2. **Fairness**: roster average, counts of well-ahead and well-behind raiders, and a table of raiders with score bar and average marker, #1, #2, top-3, wants and received counts. A selected-raider panel lists their positions, and the position weights can be edited inline.
 3. **Roster**: raiders with class, TMB spec, sim profile (editable) and active flag. Warns about raiders who can't be scored (no sim profile and empty wishlist).
 4. **Imports**: upload the TMB loot CSV, the TMB characters JSON or Lyporp sim data. Each upload shows a preview diff (e.g. "+3 characters, 47 wishlist changes, 6 new received items") and changes nothing until Apply. Items can be added or edited by hand.
