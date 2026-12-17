@@ -107,8 +107,8 @@ One repo, TypeScript throughout, three units:
 - `received`: (`character`, `item_id`, `received_at`) PK, `award_weight`. Only items present in `items` are kept; other tiers' loot is ignored. Imports merge: new rows are inserted with `award_weight` = the item's contention weight at that moment, existing rows are never changed (their weight stays frozen), and rows missing from a later import are kept.
 - `tmb_prios_snapshot`: `item_id`, `character`, `rank`, from the latest TMB import (replaced on each import).
 - `decisions`: `item_id` (PK), `contested` (yes | no | auto), `note`, `version`.
-- `loot_order`: `item_id`, `position`, `character`, where tied raiders share a position. Concurrency uses `decisions.version`; `loot_order` has no version column of its own.
-- `settings`: a single row of JSON holding every tunable below.
+- `loot_order`: `item_id`, `position`, `character`, where tied raiders share a position. Positions use competition ranking: two raiders tied at #1 are both stored as 1 and the next raider is 3, so a tie spans positions k..m. Concurrency uses `decisions.version`; `loot_order` has no version column of its own.
+- `settings`: a single row of JSON holding every tunable below, plus `version` for concurrency and the raid group name used by the TMB import.
 - `imports`: `id`, `kind`, `filename`, `uploaded_by`, `uploaded_at`, `summary`.
 - `checklist_ticks`: (`item_id`, `kind` (add | move | remove), `character`, `target_position`) PK, `ticked_by`, `ticked_at`. A tick whose step no longer appears in the recomputed checklist is ignored and removed on the next TMB import.
 - `audit_log`: `at`, `who` (officer identity from sign-in), `action`, `target`, `before`, `after`.
@@ -127,7 +127,9 @@ For each item and each active raider:
 
 - sim weight: Need = `simNeed` (1.0), If free = `simIfFree` (0.5), Pass or no data = 0.
 - wishlist weight: rank 1-3 = `wlTop` (1.0), rank 4-10 = `wlMid` (0.75), lower = `wlLow` (0.5), off-spec = `wlOffspec` (0.25).
+- An off-spec wishlist entry always gets `wlOffspec`, whatever its rank.
 - demand = max(sim weight, wishlist weight).
+- A raider who has already received the item adds no demand to it.
 
 An item's contested score is the sum of demand over active raiders, with tokens summing their pieces as above.
 
@@ -144,8 +146,8 @@ Officers preset every contested item's loot order before loot drops. Fairness ch
 - Contention weight of an item = min(`weightCap` (2.0), max(`weightFloor` (0.1), contested score / `contestedAt`)).
 - Position weight: #1 = `pos1` (1.0), #2 = `pos2` (0.5), #3 = `pos3` (0.25), #4 and lower = `posRest` (0.10). Raiders tied across positions k..m each get the average of those positions' weights.
 - Position value = contention weight × position weight.
-- Effective positions: in each order, received and inactive raiders are skipped and the rest are renumbered (old #2 becomes #1 once #1 has received the item). Fairness, suggestions and the Gargul export all use effective positions.
-- Received items count as position #1 at their frozen `award_weight`, whether or not the item was contested (an uncontested item's weight is near `weightFloor`).
+- Effective positions: in each order, received and inactive raiders are skipped and the rest are renumbered (old #2 becomes #1 once #1 has received the item; competition ranking is kept for ties). Fairness, suggestions and the Gargul export all use effective positions.
+- Received items count as `pos1` × their frozen `award_weight`, whether or not the item was contested (an uncontested item's weight is near `weightFloor`).
 - A raider's fairness score is the sum of their position values over contested items with an order, plus their received items.
 - Roster average is the mean over active raiders. Outliers: above `aheadAt` × average (1.5) is "well ahead"; below `behindAt` × average (0.5) is "well behind".
 - What-if: for a proposed drag in a loot order, `core` returns the score change for every raider whose position changes, and the UI shows it before the drop is committed.
@@ -166,7 +168,7 @@ All screens are read-only unless the visitor is a signed-in officer.
    - contested toggle (contested / not contested / auto);
    - loot order with drag, ties and received entries, plus live fairness deltas while dragging;
    - who wants it, with sim rating and gain, wishlist rank, and disagreement flags;
-   - officer note (officers only; not shown in the read-only view).
+   - officer note (officers only: the API leaves `note` out of responses to anyone who isn't a signed-in officer).
 2. **Fairness**: roster average, counts of well-ahead and well-behind raiders, and a table of raiders with score bar and average marker, #1, #2, top-3, wants and received counts. A selected-raider panel lists their positions, and the position weights can be edited inline.
 3. **Roster**: raiders with class, TMB spec, sim profile (editable) and active flag. Warns about raiders who can't be scored (no sim profile and empty wishlist).
 4. **Imports**: upload the TMB loot CSV, the TMB characters JSON or Lyporp sim data. Each upload shows a preview diff (e.g. "+3 characters, 47 wishlist changes, 6 new received items") and changes nothing until Apply. Items can be added or edited by hand.
@@ -176,12 +178,13 @@ All screens are read-only unless the visitor is a signed-in officer.
 ## Exports
 
 - **Gargul**: one line per contested item with a non-empty order: `itemID,name1,name2|name3,...`. It skips received raiders and inactive raiders, and items with an empty order.
-- **TMB checklist**: compares the tool's orders with `tmb_prios_snapshot` from the latest TMB import. Per item it lists the steps to match: add X at #n, move Y from #a to #b, remove Z. Officers tick steps as they go; ticks are stored in D1, so all officers see the same progress. The list empties once a new TMB import confirms the changes.
+- **TMB checklist**: compares the tool's effective positions with `tmb_prios_snapshot` from the latest TMB import, ignoring prio entries TMB already marks received. Per item it lists the steps to match: add X at #n, move Y from #a to #b, remove Z. Officers tick steps as they go; ticks are stored in D1, so all officers see the same progress. The list empties once a new TMB import confirms the changes.
 - **Sheet CSV**: two files matching the old sheet. `items.csv`: boss, item, contested TRUE/FALSE. `priority.csv`: item followed by names in order, with ties joined by `|`.
 
 ## Error handling
 
 - **Imports:** each parser returns typed rows plus row-level errors, and the preview shows both. An upload that looks like TMB's login page, or has the wrong headers, is rejected with a message naming the expected file. Apply runs in one D1 batch, so it all lands or nothing does.
+- **Cross-site writes:** write routes require `Content-Type: application/json` and an `Origin` header matching the site, since auth rides on a forwarded cookie.
 - **Auth:** if `/cringe/api/me` fails or times out, writes are refused (fail closed) and the page stays readable. The UI shows "Sign-in check failed". It's not shown as "not an officer".
 - **Concurrency:** a stale loot order or decision save is rejected (see Loot orders). Settings use the same version check.
 - **Unknown names:** a wishlist or received entry for a character not on the roster is reported in the import preview and skipped.
