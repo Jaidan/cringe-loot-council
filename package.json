@@ -1,0 +1,31 @@
+{
+  "name": "loot-council",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:web": "vite",
+    "build": "vite build",
+    "dev": "npm run build && wrangler dev",
+    "test:core": "vitest run --config vitest.config.ts",
+    "test:worker": "node -e \"require('fs').mkdirSync('dist/web',{recursive:true})\" && vitest run --config vitest.worker.config.ts",
+    "test": "npm run test:core && npm run test:worker",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json && svelte-check --tsconfig ./src/web/tsconfig.json",
+    "db:migrate:local": "wrangler d1 migrations apply loot-council --local"
+  },
+  "dependencies": {
+    "hono": "^5.0.3",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "^0.23.0",
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.8.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.175.0"
+  }
+}

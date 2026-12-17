@@ -1,0 +1,16 @@
+{
+  "name": "loot-council",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist/web", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "loot-council", "database_id": "local-dev-placeholder", "migrations_dir": "migrations" }],
+  "vars": {
+    "BASE_PATH": "/cringe/loot-council",
+    "AUTH_MODE": "passphrase",
+    "LYPORP_ME_URL": "https://lyporp.com/cringe/api/me",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  }
+  // "routes": [{ "pattern": "lyporp.com/cringe/loot-council*", "zone_name": "lyporp.com" }]
+}
