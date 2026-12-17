@@ -30,7 +30,9 @@
   // Effective positions: received and inactive raiders are skipped, then everyone is re-ranked.
   const positions = $derived(effectivePositions(ix, itemId, groups));
   const suggested = $derived(suggestOrder(ix, itemId));
-  const canReset = $derived(isSuggestion ? !sameOrder(groups, suggested) : dirty);
+  // Every raider removed from a suggestion: no Save (nothing to save), but Reset must stay available.
+  const emptied = $derived(groups.length === 0 && !sameOrder(groups, suggested));
+  const canReset = $derived(isSuggestion ? !sameOrder(groups, suggested) : dirty || emptied);
   const deltas = $derived(dirty ? whatIf(store.snapshot!, itemId, groups) : []);
   const average = $derived(store.report?.average ?? 0);
   const receivedOn = (n: string) => {
@@ -113,9 +115,9 @@
   </div>
 {/if}
 
-{#if officer && (dirty || isSuggestion)}
+{#if officer && (dirty || isSuggestion || emptied)}
   <div class="actions">
-    <button class="btn" onclick={() => store.saveOrder(itemId, groups)}>Save order</button>
+    {#if dirty || isSuggestion}<button class="btn" onclick={() => store.saveOrder(itemId, groups)}>Save order</button>{/if}
     {#if canReset}<button class="btn ghost" onclick={reset}>Reset</button>{/if}
   </div>
 {/if}

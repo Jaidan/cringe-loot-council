@@ -3,10 +3,11 @@
   import { api } from './lib/api';
   import { store } from './lib/store.svelte';
   import Fairness from './screens/Fairness.svelte';
+  import Exports from './screens/Exports.svelte';
+  import Imports from './screens/Imports.svelte';
   import Items from './screens/Items.svelte';
   import Roster from './screens/Roster.svelte';
   import Settings from './screens/Settings.svelte';
-  import Placeholder from './screens/Placeholder.svelte';
 
   const TABS = [['items', 'Items'], ['fairness', 'Fairness'], ['roster', 'Roster'], ['imports', 'Imports'], ['exports', 'Exports'], ['settings', 'Settings']] as const;
   type Tab = (typeof TABS)[number][0];
@@ -69,7 +70,9 @@
   {:else if tab === 'fairness'}<Fairness />
   {:else if tab === 'roster'}<Roster />
   {:else if tab === 'settings'}<Settings />
-  {:else}{#key tab}<Placeholder name={TABS.find(([k]) => k === tab)![1]} />{/key}{/if}
+  {:else if tab === 'imports'}<Imports />
+  {:else if tab === 'exports'}<Exports />
+  {/if}
 {/if}
 
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}

@@ -1,0 +1,105 @@
+<script lang="ts">
+  import { api, type ImportKind, type ImportResult } from '../lib/api';
+  import { store } from '../lib/store.svelte';
+
+  type Card = { kind: ImportKind; text: string; filename: string; preview: ImportResult | null; error: string | null; busy: boolean };
+  const blank = (kind: ImportKind): Card => ({ kind, text: '', filename: '', preview: null, error: null, busy: false });
+  let cards = $state<Record<string, Card>>({ loot: blank('loot-csv'), chars: blank('tmb-characters'), sims: blank('lyporp-fetch') });
+  const officer = $derived(store.me.officer);
+  const group = $derived(store.snapshot!.settings.raidGroupName);
+
+  async function pick(key: string, kind: ImportKind, e: Event) {
+    const f = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!f) return;
+    cards[key] = { ...blank(kind), text: await f.text(), filename: f.name };
+    await preview(key);
+  }
+  async function preview(key: string) {
+    const c = cards[key]!;
+    c.busy = true; c.error = null; c.preview = null;
+    try { c.preview = await api.importPreview(c.kind, c.text, c.filename); } catch (e) { c.error = (e as Error).message; }
+    c.busy = false;
+  }
+  async function apply(key: string) {
+    const c = cards[key]!;
+    c.busy = true; c.error = null;
+    try {
+      const r = await api.importApply(c.kind, c.text, c.filename);
+      store.say(`Imported: ${r.summary[0]}`);
+      cards[key] = blank(c.kind);
+      await store.load();
+    } catch (e) { c.error = (e as Error).message; c.busy = false; }
+  }
+  async function fetchSims() { cards.sims = { ...blank('lyporp-fetch') }; await preview('sims'); }
+
+  let item = $state({ itemId: '', name: '', boss: '', slot: '', armorType: '' });
+  async function saveItem(e: SubmitEvent) {
+    e.preventDefault();
+    try {
+      await api.saveItem({ itemId: Number(item.itemId), name: item.name, boss: item.boss, raid: store.snapshot!.settings.raid, slot: item.slot || null, armorType: item.armorType || null });
+      store.say(`Saved ${item.name}`);
+      item = { itemId: '', name: '', boss: '', slot: '', armorType: '' };
+      await store.load();
+    } catch (err) { store.say((err as Error).message); }
+  }
+</script>
+
+{#snippet result(key: string)}
+  {@const c = cards[key]!}
+  {#if c.busy}<p class="muted">Working…</p>{/if}
+  {#if c.error}<p class="tag warn">{c.error}</p>{/if}
+  {#if c.preview}
+    <ul class="summary">{#each c.preview.summary as line}<li>{line}</li>{/each}</ul>
+    {#if c.preview.errors.length}<details><summary class="tag todo">{c.preview.errors.length} rows could not be read</summary><ul>{#each c.preview.errors as e}<li class="muted">{e}</li>{/each}</ul></details>{/if}
+    <button class="btn" disabled={c.busy} onclick={() => apply(key)}>Apply</button>
+  {/if}
+{/snippet}
+
+<div class="layout"><main>
+  <h1 style="margin:4px 0 16px">Imports</h1>
+  {#if !officer}<p class="muted">Sign in as an officer to import.</p>{:else}
+  <div class="cards">
+    <section class="panel">
+      <h2>TMB loot table</h2>
+      <p class="muted">Download from <a href="https://thatsmybis.com/loot/table/forever/csv" target="_blank" rel="noopener">thatsmybis.com/loot/table/forever/csv</a>. Hand-edited items are never overwritten.</p>
+      <input type="file" accept=".csv,text/csv" onchange={(e) => pick('loot', 'loot-csv', e)}>
+      {@render result('loot')}
+    </section>
+    <section class="panel">
+      <h2>TMB characters, wishlists and loot</h2>
+      <p class="muted">In TMB: Guild → Exports → "Giant JSON blob" (characters-with-items JSON). Importing group: <strong>{group || 'every group'}</strong>.</p>
+      {#if !group}<p class="tag warn">Set the raid group name in Settings first, or every non-alt in the guild is imported.</p>{/if}
+      <input type="file" accept=".json,application/json" onchange={(e) => pick('chars', 'tmb-characters', e)}>
+      {@render result('chars')}
+    </section>
+    <section class="panel">
+      <h2>Lyporp loot sims</h2>
+      <p class="muted">Reads all 21 spec pages from the loot-sims site, or a JSON export if Lyporp provides one.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn ghost" onclick={fetchSims}>Fetch from the loot-sims site</button>
+        <input type="file" accept=".json,application/json" onchange={(e) => pick('sims', 'lyporp-json', e)}>
+      </div>
+      {@render result('sims')}
+    </section>
+    <section class="panel">
+      <h2>Add or fix an item</h2>
+      <form class="itemform" onsubmit={saveItem}>
+        <label>Item id<input required inputmode="numeric" pattern="[0-9]+" bind:value={item.itemId}></label>
+        <label>Name<input required bind:value={item.name}></label>
+        <label>Boss<input required bind:value={item.boss}></label>
+        <label>Slot<input bind:value={item.slot} placeholder="e.g. Neck"></label>
+        <label>Armor<input bind:value={item.armorType} placeholder="e.g. plate"></label>
+        <button class="btn">Save item</button>
+      </form>
+    </section>
+  </div>
+  {/if}
+</main></div>
+
+<style>
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .cards section { display: flex; flex-direction: column; gap: 10px; }
+  .summary { margin: 0; padding-left: 18px; }
+  .itemform { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .itemform label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
+</style>

@@ -47,7 +47,7 @@ class Store {
           this.say('Another officer saved this first. Showing their version; redo your change on it.');
         } else this.say(e instanceof Error ? e.message : 'Save failed');
       }
-      try { await this.load(); } catch (e) { this.say(`Saved, but reloading failed: ${e instanceof Error ? e.message : 'unknown error'}`); }
+      try { await this.load(); } catch (e) { this.say(`${saved ? 'Saved, but reloading failed' : 'Reloading failed'}: ${e instanceof Error ? e.message : 'unknown error'}`); }
       return saved;
     };
     const result = this.queue.then(run);
