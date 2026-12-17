@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers';
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin';
 
 export default defineConfig(async () => {
   const migrations = await readD1Migrations(path.resolve('migrations'));
@@ -9,8 +9,6 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
-          // installed workerd (via pool-workers) supports up to 2026-08-22; wrangler.jsonc keeps 2026-12-01
-          compatibilityDate: '2026-08-22',
           bindings: {
             TEST_MIGRATIONS: migrations,
             AUTH_MODE: 'passphrase',
