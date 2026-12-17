@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from './lib/api';
   import { store } from './lib/store.svelte';
+  import Items from './screens/Items.svelte';
   import Placeholder from './screens/Placeholder.svelte';
 
   const TABS = [['items', 'Items'], ['fairness', 'Fairness'], ['roster', 'Roster'], ['imports', 'Imports'], ['exports', 'Exports'], ['settings', 'Settings']] as const;
@@ -59,7 +60,8 @@
 {:else if !store.snapshot}
   <div class="layout"><main><p class="muted">Loading…</p></main></div>
 {:else}
-  {#key tab}<Placeholder name={TABS.find(([k]) => k === tab)![1]} />{/key}
+  {#if tab === 'items'}<Items />
+  {:else}{#key tab}<Placeholder name={TABS.find(([k]) => k === tab)![1]} />{/key}{/if}
 {/if}
 
 {#if store.toast}<div class="toast" role="status">{store.toast}</div>{/if}
