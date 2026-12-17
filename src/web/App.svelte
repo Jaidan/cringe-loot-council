@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from './lib/api';
   import { store } from './lib/store.svelte';
+  import Fairness from './screens/Fairness.svelte';
   import Items from './screens/Items.svelte';
   import Placeholder from './screens/Placeholder.svelte';
 
@@ -63,6 +64,7 @@
   <div class="layout"><main><p class="muted">Loading…</p></main></div>
 {:else}
   {#if tab === 'items'}<Items />
+  {:else if tab === 'fairness'}<Fairness />
   {:else}{#key tab}<Placeholder name={TABS.find(([k]) => k === tab)![1]} />{/key}{/if}
 {/if}
 
