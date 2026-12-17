@@ -1,5 +1,5 @@
 import { contentionWeight } from './fairness';
-import { buildIndex } from './index';
+import { buildIndex, inRaid } from './index';
 import { nameKey } from './names';
 import type { ParsedCharacters } from './parse/tmbCharacters';
 import type { ParsedSims } from './parse/lyporpSims';
@@ -44,7 +44,7 @@ export function planCharacters(current: Snapshot, parsed: ParsedCharacters): Pla
   let otherRaids = 0;
   for (const r of parsed.received) {
     const it = ix.item(r.itemId);
-    if (!it) { otherRaids++; continue; }
+    if (!inRaid(ix, it)) { otherRaids++; continue; }
     const key = `${nameKey(r.character)}|${r.itemId}|${r.receivedAt}`;
     if (have.has(key)) continue;
     have.add(key);

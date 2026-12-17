@@ -15,6 +15,11 @@ export interface Index {
   tmbPriosOf(itemId: number): TmbPrio[];
 }
 
+/** v1 covers one raid (settings.raid); items from other raids stay in the snapshot but are out of scope. */
+export function inRaid(ix: Index, item: Item | undefined): item is Item {
+  return !!item && item.raid === ix.snapshot.settings.raid;
+}
+
 export function buildIndex(s: Snapshot): Index {
   const items = new Map(s.items.map((i) => [i.itemId, i]));
   const chars = new Map(s.characters.map((c) => [nameKey(c.name), c]));

@@ -1,11 +1,11 @@
-import type { Index } from '../index';
+import { inRaid, type Index } from '../index';
 import { toCsv } from '../parse/csv';
 import { effectiveOrder } from '../positions';
 import { effectiveContested } from '../score';
 
 function raidItems(ix: Index) {
   return ix.snapshot.items
-    .filter((i) => i.raid === ix.snapshot.settings.raid)
+    .filter((i) => inRaid(ix, i))
     .sort((a, b) => a.boss.localeCompare(b.boss) || a.name.localeCompare(b.name));
 }
 

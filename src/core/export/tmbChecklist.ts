@@ -1,4 +1,4 @@
-import type { Index } from '../index';
+import { inRaid, type Index } from '../index';
 import { nameKey } from '../names';
 import { effectiveOrder } from '../positions';
 import { effectiveContested } from '../score';
@@ -13,6 +13,7 @@ export function tmbChecklist(ix: Index): ChecklistItem[] {
   const out: ChecklistItem[] = [];
 
   for (const it of [...ix.snapshot.items].sort((a, b) => a.itemId - b.itemId)) {
+    if (!inRaid(ix, it)) continue; // other raids' TMB prios belong to other groups: never touch them
     const ours = new Map<string, { name: string; pos: number }>();
     if (effectiveContested(ix, it)) {
       for (const g of effectiveOrder(ix, it.itemId)) for (const n of g.characters) ours.set(nameKey(n), { name: n, pos: g.position });

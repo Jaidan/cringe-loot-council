@@ -22,6 +22,22 @@ function base(extra: Partial<Snapshot> = {}): Snapshot {
   });
 }
 
+describe('raid scoping', () => {
+  const other = () => base({
+    items: [...base().items, item(40, 'Onyxia Cloak', { raid: 'Onyxia' })],
+    decisions: [...base().decisions, { itemId: 40, contested: 'yes', note: null, version: 1 }],
+    orders: [...base().orders, ...entriesFromGroups(40, [['A'], ['B']])],
+    tmbPrios: [{ itemId: 40, character: 'C', rank: 1, isReceived: false }],
+  });
+  test('gargul excludes other raids', () => {
+    expect(gargulExport(buildIndex(other()))).toBe(gargulExport(buildIndex(base())));
+    expect(gargulExport(buildIndex(other()))).not.toContain('40,');
+  });
+  test('a TMB prio on another raid item produces no checklist step', () => {
+    expect(tmbChecklist(buildIndex(other())).some((i) => i.itemId === 40)).toBe(false);
+  });
+});
+
 describe('gargul', () => {
   test('lines per contested item, ties with |, received skipped', () => {
     const out = gargulExport(buildIndex(base({ received: [{ character: 'D', itemId: 10, receivedAt: '2026-12-12', awardWeight: 1 }] })));

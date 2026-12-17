@@ -58,6 +58,15 @@ describe('fairness', () => {
     close(by.B!, 2 / 3);       // score now 2 (A received) → weight 2/3, B is effective #1
     close(by.C!, (2 / 3) * 0.5);
   });
+  test('received loot from another raid does not change fairness', () => {
+    const plain = fairness(buildIndex(three([['A'], ['B'], ['C']])));
+    const withOnyxia = fairness(buildIndex(three([['A'], ['B'], ['C']], {
+      items: [item(1), item(2, 'Onyxia Cloak', { raid: 'Onyxia' })],
+      received: [{ character: 'A', itemId: 2, receivedAt: '2026-12-12', awardWeight: 1.5 }],
+    })));
+    expect(withOnyxia.raiders).toEqual(plain.raiders);
+    expect(withOnyxia.raiders.every((r) => r.received === 0)).toBe(true);
+  });
   test('uncontested items do not count positions', () => {
     const r = fairness(buildIndex(three([['A']], { decisions: [{ itemId: 1, contested: 'no', note: null, version: 1 }] })));
     expect(r.raiders.every((x) => x.score === 0)).toBe(true);

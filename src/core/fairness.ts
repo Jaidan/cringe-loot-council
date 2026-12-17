@@ -1,4 +1,4 @@
-import { buildIndex, type Index } from './index';
+import { buildIndex, inRaid, type Index } from './index';
 import { effectiveOrder } from './positions';
 import { contestedScore, effectiveContested, raiderDemand } from './score';
 import type { Item, OrderGroups, Settings, Snapshot } from './types';
@@ -32,7 +32,7 @@ export function fairness(ix: Index, override?: { itemId: number; groups: OrderGr
   for (const c of ix.activeChars) rows.set(nameKey(c.name), { name: c.name, score: 0, firsts: 0, seconds: 0, top3: 0, wants: 0, received: 0, positions: [] });
 
   for (const it of ix.snapshot.items) {
-    if (!effectiveContested(ix, it)) continue;
+    if (!inRaid(ix, it) || !effectiveContested(ix, it)) continue;
     for (const c of ix.activeChars) if (raiderDemand(ix, it, c).demand > 0) rows.get(nameKey(c.name))!.wants++;
     const groups = override?.itemId === it.itemId ? override.groups : undefined;
     const order = effectiveOrder(ix, it.itemId, groups);
@@ -52,7 +52,7 @@ export function fairness(ix: Index, override?: { itemId: number; groups: OrderGr
     }
   }
   for (const rec of ix.snapshot.received) {
-    if (!ix.item(rec.itemId)) continue;
+    if (!inRaid(ix, ix.item(rec.itemId))) continue;
     const r = rows.get(nameKey(rec.character));
     if (!r) continue;
     r.score += s.pos1 * rec.awardWeight;

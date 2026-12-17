@@ -48,6 +48,17 @@ describe('planCharacters', () => {
   });
 });
 
+describe('planCharacters raid scoping', () => {
+  test('received rows for items of another raid are counted as other raids and not imported', () => {
+    const cur = snap({ items: [item(1), item(5, 'Onyxia Cloak', { raid: 'Onyxia' })] });
+    const parsed = { characters: [], wishlist: [], prios: [], skipped: { alts: 0, otherGroups: 0 }, errors: [],
+      received: [{ character: 'Velgah', itemId: 5, receivedAt: '2026-12-12' }, { character: 'Velgah', itemId: 1, receivedAt: '2026-12-12' }] } as any;
+    const plan = planCharacters(cur, parsed);
+    expect(plan.apply.newReceived.map((r) => r.itemId)).toEqual([1]);
+    expect(plan.summary).toContain('1 received items from other raids ignored');
+  });
+});
+
 describe('planSims', () => {
   test('replaces profiles, fills item info, maps tokens', () => {
     const current = snap({ items: [item(500, 'Corrupted Pauldrons of the Harbinger'), item(278933, 'Riptide Pendant'), item(7, 'Hand Made', { isManual: true })] });
