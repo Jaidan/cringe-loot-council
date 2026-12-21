@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inRaid } from '../../core/index';
   import { contestedScore, effectiveContested, needsDiscussion, wants } from '../../core/score';
   import { store } from '../lib/store.svelte';
   import ItemDrawer from './ItemDrawer.svelte';
@@ -11,7 +12,7 @@
   const settings = $derived(store.snapshot!.settings);
   const rows = $derived.by(() => {
     const ix = store.ix!;
-    return ix.snapshot.items.filter((i) => i.raid === settings.raid).map((item) => ({
+    return ix.snapshot.items.filter((i) => inRaid(ix, i)).map((item) => ({
       item,
       score: contestedScore(ix, item),
       want: wants(ix, item).length,
