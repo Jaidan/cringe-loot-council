@@ -11,6 +11,11 @@ export const DEFAULT_SETTINGS: Settings = {
   aheadAt: 1.5, behindAt: 0.5,
 };
 
+/** settings.raid may list several raids, comma-separated (e.g. "Hyjal Summit, Onyxia's Lair"), to council them together. */
+export function raidsOf(settings: Pick<Settings, 'raid'>): string[] {
+  return settings.raid.split(',').map((r) => r.trim()).filter(Boolean);
+}
+
 export function mergeSettings(partial: Partial<Record<string, unknown>> | null | undefined): Settings {
   const out: Settings = { ...DEFAULT_SETTINGS };
   if (!partial) return out;

@@ -1,4 +1,5 @@
 import { nameKey } from './names';
+import { raidsOf } from './settings';
 import type { Character, Decision, Item, OrderEntry, Received, SimResult, Snapshot, TmbPrio, WishlistEntry } from './types';
 
 export interface Index {
@@ -15,9 +16,9 @@ export interface Index {
   tmbPriosOf(itemId: number): TmbPrio[];
 }
 
-/** v1 covers one raid (settings.raid); items from other raids stay in the snapshot but are out of scope. */
+/** Covers the raid(s) in settings.raid (comma-separated); items from other raids stay in the snapshot but are out of scope. */
 export function inRaid(ix: Index, item: Item | undefined): item is Item {
-  return !!item && item.raid === ix.snapshot.settings.raid;
+  return !!item && raidsOf(ix.snapshot.settings).includes(item.raid);
 }
 
 export function buildIndex(s: Snapshot): Index {

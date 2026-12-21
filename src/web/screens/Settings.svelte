@@ -5,7 +5,7 @@
 
   type Key = keyof Settings;
   const GROUPS: { title: string; fields: [Key, string][] }[] = [
-    { title: 'Raid', fields: [['raid', 'Raid (as named in the TMB loot table)'], ['raidGroupName', 'TMB raid group to import']] },
+    { title: 'Raid', fields: [['raid', 'Raid(s) as named in the TMB loot table, comma-separated'], ['raidGroupName', 'TMB raid group to import']] },
     { title: 'Demand', fields: [['simNeed', 'Sim: Need'], ['simIfFree', 'Sim: If free'], ['wlTop', 'Wishlist rank 1-3'], ['wlMid', 'Wishlist rank 4-10'], ['wlLow', 'Wishlist rank 11+'], ['wlOffspec', 'Wishlist off-spec']] },
     { title: 'Contested', fields: [['contestedAt', 'Suggest contested at or above'], ['uncontestedAt', 'Suggest not contested at or below']] },
     { title: 'Fairness', fields: [['weightCap', 'Contention weight cap'], ['weightFloor', 'Contention weight floor'], ['pos1', 'Position #1'], ['pos2', 'Position #2'], ['pos3', 'Position #3'], ['posRest', 'Position #4 and lower'], ['aheadAt', 'Well ahead above (× average)'], ['behindAt', 'Well behind below (× average)']] },

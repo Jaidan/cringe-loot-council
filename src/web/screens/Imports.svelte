@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, type ImportKind, type ImportResult } from '../lib/api';
+  import { raidsOf } from '../../core/settings';
   import { store } from '../lib/store.svelte';
 
   type Card = { kind: ImportKind; text: string; filename: string; preview: ImportResult | null; error: string | null; busy: boolean };
@@ -45,7 +46,7 @@
   async function saveItem(e: SubmitEvent) {
     e.preventDefault();
     try {
-      await api.saveItem({ itemId: Number(item.itemId), name: item.name, boss: item.boss, raid: itemRaid ?? store.snapshot!.settings.raid, slot: item.slot || null, armorType: item.armorType || null });
+      await api.saveItem({ itemId: Number(item.itemId), name: item.name, boss: item.boss, raid: itemRaid ?? raidsOf(store.snapshot!.settings)[0] ?? '', slot: item.slot || null, armorType: item.armorType || null });
       store.say(`Saved ${item.name}`);
       item = { itemId: '', name: '', boss: '', slot: '', armorType: '' };
       itemRaid = null;
