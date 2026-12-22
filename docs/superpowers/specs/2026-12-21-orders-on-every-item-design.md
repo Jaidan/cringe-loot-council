@@ -6,7 +6,7 @@ Changes: `2026-12-16-loot-council-design.md`. Where the two differ, this one win
 
 ## Why
 
-In the first loot pass, officers could only set a loot order on an item marked contested, so they marked nearly every item. Fairness then counted all of them: 59 of the 90 saved orders have one or two names, and they produced about 30% of all fairness points. The contention weight also came from sims and wishlists, not from the order the council saved, so it could miss healers, who have no sims.
+In the first loot pass, officers could only set a loot order on an item marked contested, so they marked nearly every item. Fairness then counted all of them: 59 of the 90 saved orders have one or two names, and they produced about 30% of all fairness points (estimated by counting every listed name as full demand). The contention weight also came from sims and wishlists, not from the order the council saved, so it could miss healers, who have no sims.
 
 ## Decisions
 
@@ -25,7 +25,7 @@ Contention weight of an item = `perRival` × (names on the effective order − 1
 |---|---|---|---|---|---|---|
 | Weight | 0 | 0.5 | 1.0 | 2.0 | 3.0 | 4.0 |
 
-- A one-name order adds nothing to anyone's score. That is what replaces the contested flag.
+- A one-name order adds nothing to anyone's score. That is what replaces the contested flag. It still appears in the #1, #2, Top 3 and raider panel counts, with value 0.00.
 - Names are counted on the *effective* order, as for positions today: received and inactive raiders are skipped. Tied raiders each count as one name.
 - Position weights, ties, roster average and the ahead/behind thresholds are unchanged.
 - Only saved orders count. A suggested order counts once it is saved. What-if keeps working: adding or removing a name changes the weight for everyone on the item, and the deltas show that.
@@ -44,9 +44,9 @@ Replaying the first pass (position weights at defaults, nothing received) gives 
 
 ## Screens
 
-- **Items table:** keeps Item, Slot, Demand and Want. A new Order column shows the number of names on the effective saved order, or a dash if there is none.
+- **Items table:** keeps Item, Slot, Demand and Want. A new Order column shows the number of names on the effective saved order, or a dash if no order is saved. A saved order whose raiders have all received the item or gone inactive shows 0.
 - **Items filters:** the Contested and Undecided chips are replaced by one "No loot order" chip, for items with no saved order. Needs discussion, boss and search stay.
-- **Item drawer:** the contested toggle, tag and auto-suggestion text go. The order editor always shows. If there is no saved order and nobody has demand, the list is empty and officers can add raiders. For visitors, an empty list reads "No loot order yet."
+- **Item drawer:** the contested toggle, tag and auto-suggestion text go. The order editor always shows. If there is no saved order and nobody has demand, the list is empty and officers can add raiders. Visitors see saved orders only, never suggestions; with none saved they see "No loot order yet." An unsaved list is tagged "Suggested, not saved" only while it matches the suggestion, otherwise "Not saved".
 - **Fairness:** a Shared column shows `shared`, so a low score can be read as "little competition" when that is the reason. The raider panel text drops the word contested.
 - **Settings:** the Contested group becomes "Demand bar", with "High demand at or above" and "Low demand at or below". The Fairness group drops the cap, adds "Weight per rival", and relabels the floor "Minimum credit for a received item".
 - **Exports:** wording no longer mentions contested.
@@ -54,22 +54,23 @@ Replaying the first pass (position weights at defaults, nothing received) gives 
 ## Data and API
 
 - **Settings keys:** add `perRival` (0.5), remove `weightCap`. Rename `contestedAt` to `demandHigh` (3.0) and `uncontestedAt` to `demandLow` (1.5). They now only drive the demand bar's color and width. `mergeSettings` reads the old names when the new ones are absent, so saved values carry over. `demandHigh` must be above zero; `perRival` must not be negative.
-- **Database:** no migration. `decisions` still holds the note and version. Its `contested` column is left in place, no longer read or written, so rolling back loses nothing.
-- **API:** `PUT /decisions/:id` takes `{ note, version }`. A `contested` field from a page left open across the deploy is ignored. The snapshot no longer includes `contested`.
+- **Database:** no migration. `decisions` still holds the note and version. Its `contested` column is left in place, no longer read or written.
+- **Rollback:** no rows are lost, but the old code would hide orders first saved after the deploy when demand is low. After rolling back, set `contested = 'yes'` on every item with an order, and re-enter any custom `contestedAt`, `uncontestedAt` and `weightCap`.
+- **API:** `PUT /decisions/:id` takes `{ note, version }`. A `contested` field from a page left open across the deploy is ignored. A settings save from such a page that uses an old key is rejected with a 400, and a reload fixes it. The snapshot no longer includes `contested`.
 - **Removed from core:** the `Contested` type, `suggestion` and `effectiveContested`. `contestedScore` becomes `demandScore`.
 
 ## Before deploying
 
-Orders saved on items marked "Not contested" were hidden, and will now show, export and count. List them and clear any that are stale:
+Orders saved on items marked "Not contested", or set back to Auto with low demand, are hidden today and will show, export and count after the deploy. Review this list. Some `auto` rows are already visible, so do not clear it in bulk. To clear a stale order, set the item to Contested, remove every raider and save.
 
 ```sql
-SELECT i.item_id, i.name, o.position, o.character
+SELECT i.item_id, i.name, d.contested, o.position, o.character
 FROM decisions d JOIN items i ON i.item_id = d.item_id JOIN loot_order o ON o.item_id = d.item_id
-WHERE d.contested = 'no' ORDER BY i.name, o.position;
+WHERE d.contested <> 'yes' ORDER BY i.name, o.position;
 ```
 
 ## Testing
 
-- **Core:** the weight for 1, 2, 3 and 9 names; ties count as separate names; received and inactive raiders are not rivals; what-if when a name is added; the first-pass list as a fixture, checked against the replay figures above; `award_weight` with a shared order, a one-name order and no order; `shared` counts; old settings keys carried over; exports include one-name orders.
+- **Core:** the weight for 1, 2, 3 and 9 names; ties count as separate names; received and inactive raiders are not rivals; what-if when a name is added; the first-pass list as a fixture (all 90 items in the configured raid, the 20 named raiders active), checked against the replay figures above; `award_weight` with a shared order, a one-name order and no order; `shared` counts; old settings keys carried over; exports include one-name orders.
 - **Worker:** saving an order leaves `contested` alone; note saves with and without a stray `contested` field; settings validation for the new keys.
 - **Web:** by hand, as in v1.
