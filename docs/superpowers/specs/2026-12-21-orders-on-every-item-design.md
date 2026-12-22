@@ -1,4 +1,4 @@
-# Loot orders on every item, fairness by rivals: design
+# Loot orders on every item, fairness by rivals and slot: design
 
 Date: 2026-12-21
 Status: direction agreed after the first loot pass, pending written-spec review
@@ -6,7 +6,7 @@ Changes: `2026-12-16-loot-council-design.md`. Where the two differ, this one win
 
 ## Why
 
-In the first loot pass, officers could only set a loot order on an item marked contested, so they marked nearly every item. Fairness then counted all of them: 59 of the 90 saved orders have one or two names, and they produced about 30% of all fairness points (estimated by counting every listed name as full demand). The contention weight also came from sims and wishlists, not from the order the council saved, so it could miss healers, who have no sims.
+In the first loot pass, officers could only set a loot order on an item marked contested, so they marked nearly every item. Fairness then counted all of them: 59 of the 90 saved orders have one or two names, and they produced about 30% of all fairness points (estimated by counting every listed name as full demand). The contention weight also came from sims and wishlists, not from the order the council saved, so it could miss healers, who have no sims. Raiders were also credited for items they could never wear together, such as a staff and a main hand with an off-hand.
 
 ## Decisions
 
@@ -15,6 +15,8 @@ In the first loot pass, officers could only set a loot order on an item marked c
 | Contested | Removed as a concept: no toggle, no auto suggestion, no filter, no effect on orders, exports or fairness. |
 | Loot order | Every item has the order editor (add, reorder, tie, save). |
 | Fairness | Every saved order counts, weighted by how many rivals each raider has on it. |
+| Slots | A raider gets credit only for the best set of items they could wear at once. |
+| Raids | Onyxia's Lair counts alongside Hyjal Summit, because the guild clears it with its 20-player team. |
 | Demand | Demand scores and the demand bar stay, as a visual and as input to suggested orders. |
 
 ## Fairness
@@ -33,7 +35,37 @@ Contention weight of an item = `perRival` × (names on the effective order − 1
 - "Wants" on the Fairness screen counts every item in the raid the raider has demand for.
 - `RaiderFairness` gains `shared`: the number of effective orders the raider is on with at least one other person.
 
-Replaying the first pass (position weights at defaults, nothing received) gives a roster average of 5.61, with Thirty Rack well ahead at 1.72× and Erboda Everforge well behind at 0.47×. Everyone else is inside the thresholds.
+### Each slot counts once
+
+A raider's score is the sum of their slot groups, not of every item.
+
+| Group | What counts | Slot text |
+|---|---|---|
+| Weapons | The better of the best two-hander, or the best one-hand set | starts with `Two-hand`, `One-hand`, `Main-hand` or `Off-hand` |
+| Finger, Trinket | The best two of each | `Finger`, `Trinket` |
+| Every other slot | The best one | the slot text itself |
+
+- A one-hand set is up to two different items: at most one that is main-hand only and at most one that is off-hand only. `One-hand` items fit either hand. A single item is a valid set.
+- Slot text is matched ignoring case, spaces and hyphens, because officers can type it by hand.
+- Candidates are the raider's planned positions and their received items in that group. The group's value is the best wearable set, but never less than the sum of what they have received there. So a received item fills its slot, and a planned item there adds only what it is worth beyond that.
+- When two sets tie, received items win, then the higher position, then the lower item id, so the result is stable.
+- An item with no slot is its own group and counts in full.
+- `PositionValue` gains `counted`. #1, #2, Top 3, `shared` and the raider panel still include every order.
+- The name count behind the contention weight is unchanged: a raider on both a staff and a sword is a rival on both.
+
+The sim import must also give tier tokens a slot. Today it maps a token to its pieces but leaves the token's own slot empty, so tokens would escape this rule. When a token has no slot, it takes the slot of the piece being mapped. Hand-edited items are still left alone.
+
+### Replay of the first pass
+
+With position weights at defaults, nothing received, and slots from Wowhead, the roster average is 5.45. Thirty Rack is well ahead at 1.59× and Erboda Everforge is well behind at 0.48×. Everyone else is inside the thresholds.
+
+## Raids
+
+- The `raid` setting becomes `raids`, a list. The default is Hyjal Summit and Onyxia's Lair. `inRaid` is true when the item's raid is in the list, so items, fairness, suggestions, exports and the received import all follow it.
+- `mergeSettings` turns a saved `raid` into a one-entry list when `raids` is absent. The Worker requires a non-empty list of non-empty names.
+- Settings shows a checkbox for each raid found in the item table. At least one must stay ticked.
+- Items and Fairness headings list the raids. When adding an item by hand, officers pick its raid from the list.
+- Barrow Deeps stays off.
 
 ## Orders and exports
 
@@ -47,7 +79,7 @@ Replaying the first pass (position weights at defaults, nothing received) gives 
 - **Items table:** keeps Item, Slot, Demand and Want. A new Order column shows the number of names on the effective saved order, or a dash if no order is saved. A saved order whose raiders have all received the item or gone inactive shows 0.
 - **Items filters:** the Contested and Undecided chips are replaced by one "No loot order" chip, for items with no saved order. Needs discussion, boss and search stay.
 - **Item drawer:** the contested toggle, tag and auto-suggestion text go. The order editor always shows. If there is no saved order and nobody has demand, the list is empty and officers can add raiders. Visitors see saved orders only, never suggestions; with none saved they see "No loot order yet." An unsaved list is tagged "Suggested, not saved" only while it matches the suggestion, otherwise "Not saved".
-- **Fairness:** a Shared column shows `shared`, so a low score can be read as "little competition" when that is the reason. The raider panel text drops the word contested.
+- **Fairness:** a Shared column shows `shared`, so a low score can be read as "little competition" when that is the reason. The raider panel text drops the word contested, and items that did not count are muted and marked "same slot". If any item with an order has no slot, a line above the table says how many and lists them, linking to each.
 - **Settings:** the Contested group becomes "Demand bar", with "High demand at or above" and "Low demand at or below". The Fairness group drops the cap, adds "Weight per rival", and relabels the floor "Minimum credit for a received item".
 - **Exports:** wording no longer mentions contested.
 
@@ -63,6 +95,13 @@ Replaying the first pass (position weights at defaults, nothing received) gives 
 
 Orders saved on items marked "Not contested", or set back to Auto with low demand, are hidden today and will show, export and count after the deploy. Review this list. Some `auto` rows are already visible, so do not clear it in bulk. To clear a stale order, set the item to Contested, remove every raider and save.
 
+Two more things to know about adding Onyxia:
+
+- If settings were ever saved, the live list will start as Hyjal Summit only. Tick Onyxia's Lair in Settings after deploying.
+- The next TMB characters import will bring in all Onyxia loot TMB has recorded for the raiders, including from before the guild ran it as a team, and it will count toward fairness. The TMB checklist will also ask to remove Onyxia prios the tool has no order for.
+
+Query for the hidden orders:
+
 ```sql
 SELECT i.item_id, i.name, d.contested, o.position, o.character
 FROM decisions d JOIN items i ON i.item_id = d.item_id JOIN loot_order o ON o.item_id = d.item_id
@@ -71,6 +110,6 @@ WHERE d.contested <> 'yes' ORDER BY i.name, o.position;
 
 ## Testing
 
-- **Core:** the weight for 1, 2, 3 and 9 names; ties count as separate names; received and inactive raiders are not rivals; what-if when a name is added; the first-pass list as a fixture (all 90 items in the configured raid, the 20 named raiders active), checked against the replay figures above; `award_weight` with a shared order, a one-name order and no order; `shared` counts; old settings keys carried over; exports include one-name orders.
+- **Core:** the weight for 1, 2, 3 and 9 names; ties count as separate names; received and inactive raiders are not rivals; what-if when a name is added; the first-pass list as a fixture (all 90 items in the configured raid, the 20 named raiders active), checked against the replay figures above; staff against sword and off-hand; two one-handers; two main-hand-only items; three rings; a received item with a better and a worse planned item in its slot; two received items in one slot; missing slot; token slot from the sim import; `award_weight` with a shared order, a one-name order and no order; `shared` counts; old settings keys carried over; exports include one-name orders; items from both raids included and Barrow Deeps left out; a saved `raid` carried over.
 - **Worker:** saving an order leaves `contested` alone; note saves with and without a stray `contested` field; settings validation for the new keys.
 - **Web:** by hand, as in v1.
