@@ -1,5 +1,5 @@
 import { nameKey } from '../../core/names';
-import { entriesFromGroups, groupsFromEntries } from '../../core/positions';
+import { classEntry, classOf, entriesFromGroups, groupsFromEntries, isClassEntry } from '../../core/positions';
 import { DEFAULT_SETTINGS, mergeSettings } from '../../core/settings';
 import { SIM_PROFILES } from '../../core/specMap';
 import type { Contested, Item, OrderGroups, StepKind } from '../../core/types';
@@ -40,11 +40,20 @@ editRoutes.put('/orders/:id', async (c) => {
   const body = await readBody<{ groups: OrderGroups; version: number }>(c.req);
   const s = await loadSnapshot(c.env.DB);
   const known = new Map(s.characters.map((ch) => [nameKey(ch.name), ch.name]));
+  const classes = new Set(s.characters.map((ch) => ch.class));
   if (!Number.isInteger(itemId) || itemId <= 0 || !s.items.some((i) => i.itemId === itemId)) throw new BadRequest('Unknown item');
   if (!Array.isArray(body.groups) || !Number.isInteger(body.version)) throw new BadRequest('Expected { groups, version }');
   if (!body.groups.every((g) => Array.isArray(g) && g.every((n) => typeof n === 'string'))) throw new BadRequest('Expected groups to be lists of names');
   const seen = new Set<string>();
   const groups = body.groups.map((g) => g.map((n) => {
+    if (isClassEntry(n)) {
+      const cls = classOf(n);
+      if (!classes.has(cls)) throw new BadRequest(`Unknown class: ${cls}`);
+      const k = classEntry(cls);
+      if (seen.has(k)) throw new BadRequest(`${cls} is listed twice`);
+      seen.add(k);
+      return k;
+    }
     const k = nameKey(String(n));
     if (!known.has(k)) throw new BadRequest(`Unknown raider: ${n}`);
     if (seen.has(k)) throw new BadRequest(`${n} is listed twice`);
