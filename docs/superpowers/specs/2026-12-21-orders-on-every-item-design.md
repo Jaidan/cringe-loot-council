@@ -48,7 +48,7 @@ A raider's score is the sum of their slot groups, not of every item.
 - A one-hand set is up to two different items: at most one that is main-hand only and at most one that is off-hand only. `One-hand` items fit either hand. A single item is a valid set.
 - Slot text is matched ignoring case, spaces and hyphens, because officers can type it by hand.
 - Candidates are the raider's planned positions and their received items in that group. The group's value is the best wearable set, but never less than the sum of what they have received there. So a received item fills its slot, and a planned item there adds only what it is worth beyond that.
-- When two sets tie, received items win, then the higher position, then the lower item id, so the result is stable.
+- When two sets tie, the one with more received items wins, then the one with more items, then the higher position, then the lower item id, so the result is stable.
 - An item with no slot is its own group and counts in full.
 - `PositionValue` gains `counted`. #1, #2, Top 3, `shared` and the raider panel still include every order.
 - The name count behind the contention weight is unchanged: a raider on both a staff and a sword is a rival on both.

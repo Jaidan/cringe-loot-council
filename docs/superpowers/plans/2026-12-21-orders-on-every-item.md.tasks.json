@@ -1,0 +1,156 @@
+{
+  "planPath": "docs/superpowers/plans/2026-12-21-orders-on-every-item.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 1: Settings: raid list and demand names",
+      "status": "pending",
+      "description": "**Goal:** Settings hold a list of raids and use `demandHigh`/`demandLow`, with previously saved values carried over.\n\n**Files:**\n- Modify: `src/core/types.ts`, `src/core/settings.ts`, `src/core/index.ts`, `src/core/score.ts`, `src/core/fairness.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/screens/Settings.svelte`, `Items.svelte`, `Fairness.svelte`, `Imports.svelte`\n- Test: create `tests/core/settings.test.ts`; modify `tests/worker/api.test.ts`, `tests/core/index.test.ts` if it uses `raid`\n\n**Acceptance Criteria:**\n- [ ] A saved `{raid, contestedAt, uncontestedAt}` loads as `raids: [raid]`, `demandHigh`, `demandLow`\n- [ ] Defaults cover Hyjal Summit and Onyxia's Lair; Barrow Deeps is out\n- [ ] The Worker rejects an empty or malformed `raids`, and the old key names\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/settings.test.ts` \u2192 pass, then all three checks",
+      "metadata": {
+        "files": [
+          "src/core/fairness.ts",
+          "src/core/index.ts",
+          "src/core/score.ts",
+          "src/core/settings.ts",
+          "src/core/types.ts",
+          "src/web/screens/Settings.svelte",
+          "src/worker/routes/edits.ts",
+          "tests/core/index.test.ts",
+          "tests/core/settings.test.ts",
+          "tests/worker/api.test.ts"
+        ],
+        "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
+        "acceptanceCriteria": [
+          "A saved `{raid, contestedAt, uncontestedAt}` loads as `raids: [raid]`, `demandHigh`, `demandLow`",
+          "Defaults cover Hyjal Summit and Onyxia's Lair; Barrow Deeps is out",
+          "The Worker rejects an empty or malformed `raids`, and the old key names"
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: Slot rule and token slots",
+      "status": "pending",
+      "description": "**Goal:** A pure function that picks which of a raider's items count, and slots on tier tokens.\n\n**Files:**\n- Create: `src/core/slots.ts`, `tests/core/slots.test.ts`\n- Modify: `src/core/imports.ts` (`planSims`), `tests/core/imports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] A two-hander and a one-hand set never both count\n- [ ] Two rings and trinkets count, one of everything else; items with no slot always count\n- [ ] Received items are never worth less than their sum in a slot\n- [ ] A token with no slot takes its piece's slot, even when it was mapped by an earlier import; hand-edited tokens are untouched\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/slots.test.ts tests/core/imports.test.ts` \u2192 pass",
+      "metadata": {
+        "files": [
+          "src/core/imports.ts",
+          "src/core/slots.ts",
+          "tests/core/imports.test.ts",
+          "tests/core/slots.test.ts"
+        ],
+        "verifyCommand": "npm run test:core && npm run typecheck",
+        "acceptanceCriteria": [
+          "A two-hander and a one-hand set never both count",
+          "Two rings and trinkets count, one of everything else; items with no slot always count",
+          "Received items are never worth less than their sum in a slot",
+          "A token with no slot takes its piece's slot, even when it was mapped by an earlier import; hand-edited tokens are untouched"
+        ]
+      },
+      "blockedBy": [
+        1
+      ]
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Fairness by rivals and slots",
+      "status": "pending",
+      "description": "**Goal:** Fairness counts every saved order, weighted by rivals, with each slot counted once.\n\n**Files:**\n- Modify: `src/core/fairness.ts`, `src/core/imports.ts`, `src/core/types.ts`, `src/core/settings.ts`, `src/worker/routes/edits.ts`, `src/web/screens/Settings.svelte`\n- Test: create `tests/core/firstPass.test.ts`, `tests/fixtures/first-pass.json`; modify `tests/core/fairness.test.ts`, `suggest.test.ts`, `imports.test.ts`, `tests/worker/api.test.ts`\n\n**Acceptance Criteria:**\n- [ ] Weights for 1, 2, 3 and 9 names are 0, 0.5, 1 and 4\n- [ ] The first-pass replay gives average 5.45, Thirty Rack 1.59\u00d7 (ahead), Erboda Everforge 0.48\u00d7 (behind)\n- [ ] `weightCap` is gone; `perRival` is editable and may not be negative\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/fairness.test.ts tests/core/firstPass.test.ts` \u2192 pass",
+      "metadata": {
+        "files": [
+          "src/core/fairness.ts",
+          "src/core/imports.ts",
+          "src/core/settings.ts",
+          "src/core/types.ts",
+          "src/web/screens/Settings.svelte",
+          "src/worker/routes/edits.ts",
+          "tests/core/fairness.test.ts",
+          "tests/core/firstPass.test.ts",
+          "tests/fixtures/first-pass.json",
+          "tests/worker/api.test.ts"
+        ],
+        "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
+        "acceptanceCriteria": [
+          "Weights for 1, 2, 3 and 9 names are 0, 0.5, 1 and 4",
+          "The first-pass replay gives average 5.45, Thirty Rack 1.59\u00d7 (ahead), Erboda Everforge 0.48\u00d7 (behind)",
+          "`weightCap` is gone; `perRival` is editable and may not be negative"
+        ]
+      },
+      "blockedBy": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 4,
+      "subject": "Task 4: Remove contested",
+      "status": "pending",
+      "description": "**Goal:** No code reads or writes the contested flag; every item has an order editor and every saved order is exported.\n\n**Files:**\n- Modify: `src/core/types.ts`, `score.ts`, `export/gargul.ts`, `export/sheetCsv.ts`, `export/tmbChecklist.ts`\n- Modify: `src/worker/db.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`\n- Test: `tests/core/score.test.ts`, `tests/core/exports.test.ts`, `tests/worker/api.test.ts`, `tests/worker/exports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`\n- [ ] Saving an order leaves the database's `contested` value alone\n- [ ] Every item shows the editor to officers; visitors see saved orders only\n- [ ] One-name orders are exported\n\n**Verify:** all three checks, plus the grep above",
+      "metadata": {
+        "files": [
+          "src/core/types.ts",
+          "src/web/lib/api.ts",
+          "src/web/lib/store.svelte.ts",
+          "src/web/screens/Items.svelte",
+          "src/worker/db.ts",
+          "src/worker/routes/edits.ts",
+          "tests/core/exports.test.ts",
+          "tests/core/score.test.ts",
+          "tests/worker/api.test.ts",
+          "tests/worker/exports.test.ts"
+        ],
+        "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
+        "acceptanceCriteria": [
+          "`grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`",
+          "Saving an order leaves the database's `contested` value alone",
+          "Every item shows the editor to officers; visitors see saved orders only",
+          "One-name orders are exported"
+        ]
+      },
+      "blockedBy": [
+        3
+      ]
+    },
+    {
+      "id": 5,
+      "subject": "Task 5: Fairness screen",
+      "status": "pending",
+      "description": "**Goal:** The Fairness screen shows shared orders, which items did not count, and items missing a slot.\n\n**Files:**\n- Modify: `src/web/screens/Fairness.svelte`\n- Test: `tests/core/fairness.test.ts`\n\n**Acceptance Criteria:**\n- [ ] A Shared column shows how many orders each raider shares\n- [ ] Items that did not count are muted and marked \"same slot\"\n- [ ] Ordered items with no slot are listed above the table, and each opens its item\n\n**Verify:** `npm run test:core` and `npm run typecheck` \u2192 pass",
+      "metadata": {
+        "files": [
+          "src/web/screens/Fairness.svelte",
+          "tests/core/fairness.test.ts"
+        ],
+        "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
+        "acceptanceCriteria": [
+          "A Shared column shows how many orders each raider shares",
+          "Items that did not count are muted and marked \"same slot\"",
+          "Ordered items with no slot are listed above the table, and each opens its item"
+        ]
+      },
+      "blockedBy": [
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "subject": "Task 6: Check it in the running app",
+      "status": "pending",
+      "description": "**Goal:** The first pass, loaded into a local copy, behaves as the spec says in a browser.\n\n**Files:** none changed unless a defect turns up. Seed SQL goes in the session scratch folder, not the repo.\n\n**Acceptance Criteria:**\n- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves and Shockseed Amulet read \"same slot\"\n- [ ] An item with no order can be given one by an officer, and it appears in the Gargul text\n- [ ] Signed out, an item without an order reads \"No loot order yet.\"\n- [ ] Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved\n\n**Verify:** the list above, by hand, plus all three checks once more",
+      "metadata": {
+        "files": [],
+        "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
+        "acceptanceCriteria": [
+          "Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves and Shockseed Amulet read \"same slot\"",
+          "An item with no order can be given one by an officer, and it appears in the Gargul text",
+          "Signed out, an item without an order reads \"No loot order yet.\"",
+          "Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved"
+        ]
+      },
+      "blockedBy": [
+        5
+      ]
+    }
+  ],
+  "lastUpdated": "2026-12-21T00:00:00Z"
+}
