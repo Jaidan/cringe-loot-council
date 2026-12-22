@@ -1,7 +1,7 @@
 <script lang="ts">
   import { whatIf } from '../../core/fairness';
   import { nameKey } from '../../core/names';
-  import { groupsFromEntries } from '../../core/positions';
+  import { classEntry, classOf, expandEntry, groupsFromEntries, isClassEntry } from '../../core/positions';
   import { suggestOrder } from '../../core/suggest';
   import type { OrderGroups } from '../../core/types';
   import { effectivePositions, raiderState, rowPosition, sameOrder, shortDate } from '../lib/orderView';
@@ -41,6 +41,13 @@
   };
   const listed = $derived(new Set(groups.flat().map(nameKey)));
   const candidates = $derived(ix.activeChars.map((c) => c.name).filter((n) => !listed.has(nameKey(n))).sort());
+  const classCandidates = $derived([...new Set(ix.activeChars.map((c) => c.class).filter(Boolean))]
+    .filter((cls) => !listed.has(classEntry(cls))).sort());
+  const plural = (cls: string) => cls.charAt(0).toUpperCase() + cls.slice(1) + (cls.endsWith('s') ? '' : 's');
+  /** How a row entry reads: a raider's name, or "All Warriors" for a class entry. */
+  const label = (n: string) => (isClassEntry(n) ? `All ${plural(classOf(n))}` : n);
+  /** Class entry: how many of its raiders are still eligible here (active, not yet received). */
+  const eligible = (n: string) => expandEntry(ix, n).filter((m) => !ix.hasReceived(m, itemId)).length;
   let addName = $state('');
   let dragFrom = $state<number | null>(null);
 
@@ -58,7 +65,8 @@
   function remove(name: string) { groups = groups.map((g) => g.filter((n) => n !== name)).filter((g) => g.length > 0); }
   function add() { if (addName) { groups = [...groups, [addName]]; addName = ''; } }
   const reset = () => (groups = start());
-  const clsOf = (n: string) => `cls-${ix.char(n)?.class ?? ''}`;
+  const clsOf = (n: string) => `cls-${isClassEntry(n) ? classOf(n) : ix.char(n)?.class ?? ''}`;
+  const rowLabel = (g: string[]) => g.map(label).join(' and ');
 </script>
 
 <h3 style="margin:14px 0 8px">Loot order
@@ -72,27 +80,29 @@
         ondragover={(e) => officer && e.preventDefault()}
         ondrop={(e) => { e.preventDefault(); if (dragFrom !== null) move(dragFrom, i); dragFrom = null; }}>
       {#if officer}<span class="grip" aria-hidden="true">⋮⋮</span>{/if}
-      <span class="num pos">{rowPosition(g, positions) ?? '–'}</span>
+      <span class="num pos">{rowPosition(ix, g, positions) ?? '–'}</span>
       <span class="names">
         {#each g as n, j (n)}
           {#if j > 0}<span class="muted small">tied</span>{/if}
-          {@const state = raiderState(ix, itemId, n)}
-          {#if state === 'received'}
+          {@const state = isClassEntry(n) ? 'class' : raiderState(ix, itemId, n)}
+          {#if state === 'class'}
+            <span class={clsOf(n)} style="font-weight:600">{label(n)}</span><span class="muted small">{eligible(n)} eligible</span>
+          {:else if state === 'received'}
             <s class="muted">{n}</s><span class="muted small">Received {receivedOn(n)}</span>
           {:else if state === 'inactive'}
             <span class="muted">{n}</span><span class="tag">Inactive</span>
           {:else}
             <span class={clsOf(n)} style="font-weight:600">{n}</span>
           {/if}
-          {#if officer}<button class="x" aria-label={`Remove ${n}`} onclick={() => remove(n)}>×</button>{/if}
+          {#if officer}<button class="x" aria-label={`Remove ${label(n)}`} onclick={() => remove(n)}>×</button>{/if}
         {/each}
       </span>
       {#if officer}
         <span class="ctl">
-          <button aria-label={`Move ${g.join(' and ')} up`} onclick={() => move(i, i - 1)} disabled={i === 0}>↑</button>
-          <button aria-label={`Move ${g.join(' and ')} down`} onclick={() => move(i, i + 1)} disabled={i === groups.length - 1}>↓</button>
-          <button aria-label={`Tie ${g.join(' and ')} with the row above`} onclick={() => tieWithAbove(i)} disabled={i === 0}>Tie ↑</button>
-          {#if g.length > 1}<button aria-label={`Untie ${g[g.length - 1]} from ${g.slice(0, -1).join(' and ')}`} onclick={() => untie(i)}>Untie</button>{/if}
+          <button aria-label={`Move ${rowLabel(g)} up`} onclick={() => move(i, i - 1)} disabled={i === 0}>↑</button>
+          <button aria-label={`Move ${rowLabel(g)} down`} onclick={() => move(i, i + 1)} disabled={i === groups.length - 1}>↓</button>
+          <button aria-label={`Tie ${rowLabel(g)} with the row above`} onclick={() => tieWithAbove(i)} disabled={i === 0}>Tie ↑</button>
+          {#if g.length > 1}<button aria-label={`Untie ${label(g[g.length - 1]!)} from ${rowLabel(g.slice(0, -1))}`} onclick={() => untie(i)}>Untie</button>{/if}
         </span>
       {/if}
     </li>
@@ -101,7 +111,10 @@
 
 {#if officer}
   <div class="add">
-    <select bind:value={addName} aria-label="Add raider"><option value="">Add raider…</option>{#each candidates as n}<option value={n}>{n}</option>{/each}</select>
+    <select bind:value={addName} aria-label="Add raider or class"><option value="">Add raider or class…</option>
+      {#if classCandidates.length}<optgroup label="Whole class">{#each classCandidates as cls}<option value={classEntry(cls)}>All {plural(cls)}</option>{/each}</optgroup>{/if}
+      <optgroup label="Raiders">{#each candidates as n}<option value={n}>{n}</option>{/each}</optgroup>
+    </select>
     <button class="btn ghost" onclick={add} disabled={!addName}>Add</button>
   </div>
 {/if}

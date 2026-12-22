@@ -65,6 +65,14 @@ describe('orders and decisions', () => {
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: 'conflict', decision: { version: 1 }, groups: [['A'], ['B']] });
   });
+  test('accepts a whole-class entry, rejects unknown or repeated classes', async () => {
+    await env.DB.prepare(`INSERT INTO items (item_id,name,raid,boss,updated_at) VALUES (2,'Class Piece','Hyjal Summit','Bandalar','x')`).run();
+    const ok = await put('/api/orders/2', { groups: [['@Warrior'], ['B']], version: 0 }, cookie);
+    expect(ok.status).toBe(200);
+    expect((await state(cookie)).orders.filter((o: any) => o.itemId === 2).map((o: any) => [o.character, o.position])).toEqual([['@warrior', 1], ['B', 2]]);
+    expect((await put('/api/orders/2', { groups: [['@gnome']], version: 1 }, cookie)).status).toBe(400);
+    expect((await put('/api/orders/2', { groups: [['@warrior'], ['@warrior']], version: 1 }, cookie)).status).toBe(400);
+  });
   test('rejects unknown characters and duplicates', async () => {
     expect((await put('/api/orders/1', { groups: [['Ghost']], version: 1 }, cookie)).status).toBe(400);
     expect((await put('/api/orders/1', { groups: [['A'], ['a']], version: 1 }, cookie)).status).toBe(400);

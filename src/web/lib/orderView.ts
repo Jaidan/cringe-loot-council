@@ -1,5 +1,5 @@
 import { nameKey } from '../../core/names';
-import { effectiveOrder } from '../../core/positions';
+import { effectiveOrder, expandEntry } from '../../core/positions';
 import type { Index } from '../../core/index';
 import type { OrderGroups } from '../../core/types';
 
@@ -13,8 +13,8 @@ export function effectivePositions(ix: Index, itemId: number, groups: OrderGroup
 }
 
 /** Number shown on a row: the position of its live raiders, or null when none are live. */
-export function rowPosition(group: string[], positions: Map<string, number>): number | null {
-  for (const n of group) {
+export function rowPosition(ix: Index, group: string[], positions: Map<string, number>): number | null {
+  for (const n of group.flatMap((e) => expandEntry(ix, e))) {
     const p = positions.get(nameKey(n));
     if (p !== undefined) return p;
   }
