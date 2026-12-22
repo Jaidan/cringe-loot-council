@@ -2,6 +2,7 @@
 
 Date: 2026-12-16
 Status: approved in brainstorming, pending written-spec review
+Updated by: `2026-12-21-orders-on-every-item-design.md` (removes the contested flag, changes fairness weights)
 
 ## Purpose
 
