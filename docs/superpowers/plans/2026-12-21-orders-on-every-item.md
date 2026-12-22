@@ -123,10 +123,10 @@ Change `k === 'contestedAt'` to `k === 'demandHigh'`. In `api.test.ts`, "reject 
 
 `Items.svelte`: filter with `inRaid(ix, i)` (import from `../../core/index`); heading `{settings.raids.join(' + ')}`; `settings.contestedAt`/`uncontestedAt` → `demandHigh`/`demandLow` in `barColor` and `barWidth`. `Fairness.svelte`: heading `{settings.raids.join(' + ')} · {ix.activeChars.length} raiders`.
 
-`Settings.svelte`: drop the `raid` field from the Raid group; rename the Contested group to `{ title: 'Demand bar', fields: [['demandHigh', 'High demand at or above'], ['demandLow', 'Low demand at or below']] }`; `MIN_OF` key `contestedAt` → `demandHigh`. Then:
+`Settings.svelte`: drop the `raid` field from the Raid group; rename the Contested group to `{ title: 'Demand bar', fields: [['demandHigh', 'High demand at or above'], ['demandLow', 'Low demand at or below']] }`; `MIN_OF` key `contestedAt` → `demandHigh`, and the same in the comment above it. Then:
 
 ```ts
-  const raidOptions = $derived([...new Set([...store.snapshot!.items.map((i) => i.raid), ...form.raids])].sort());
+  const raidOptions = $derived([...new Set([...store.snapshot!.items.map((i) => i.raid), ...current.raids, ...DEFAULT_SETTINGS.raids, ...form.raids])].sort());
   const toggleRaid = (r: string) => (form.raids = form.raids.includes(r) ? form.raids.filter((x) => x !== r) : [...form.raids, r].sort());
 ```
 
@@ -663,7 +663,7 @@ export function whatIf(snapshot: Snapshot, itemId: number, groups: OrderGroups):
 }
 ```
 
-`types.ts` and `settings.ts`: replace `weightCap` with `perRival` (0.5). `imports.ts`: import `awardWeight` instead of `contentionWeight`, and use `awardWeight: awardWeight(ix, it.itemId)`. `edits.ts`: the greater-than-zero check covers `demandHigh` only. `Settings.svelte` Fairness group: replace the cap with `['perRival', 'Weight per rival']`, relabel the floor `'Minimum credit for a received item'`, drop `weightCap` from `MIN_OF`. `api.test.ts`: `{ weightCap: 0 }` and `{ weightCap: -2 }` → `{ perRival: -1 }`; assert `[demandHigh, perRival, settingsVersion]` equals `[3, 0.5, 1]`; add `{ weightCap: 2 }` to the unknown keys.
+`types.ts` and `settings.ts`: replace `weightCap` with `perRival` (0.5). `imports.ts`: import `awardWeight` instead of `contentionWeight`, and use `awardWeight: awardWeight(ix, it.itemId)`. `edits.ts`: the greater-than-zero check covers `demandHigh` only. `Settings.svelte` Fairness group: replace the cap with `['perRival', 'Weight per rival']`, relabel the floor `'Minimum credit for a received item'`, drop `weightCap` from `MIN_OF` and from the comment above it. `api.test.ts`: `{ weightCap: 0 }` and `{ weightCap: -2 }` → `{ perRival: -1 }`; assert `[demandHigh, perRival, settingsVersion]` equals `[3, 0.5, 1]`; add `{ weightCap: 2 }` to the unknown keys.
 
 - [ ] **Step 6: Run all three checks and commit**
 
@@ -678,15 +678,16 @@ git add src tests && git commit -m "feat: score fairness by rivals with each slo
 **Goal:** No code reads or writes the contested flag; every item has an order editor and every saved order is exported.
 
 **Files:**
-- Modify: `src/core/types.ts`, `score.ts`, `export/gargul.ts`, `export/sheetCsv.ts`, `export/tmbChecklist.ts`
+- Modify: `src/core/types.ts`, `src/core/score.ts`, `src/core/positions.ts`, `src/core/fairness.ts`, `src/core/export/gargul.ts`, `src/core/export/sheetCsv.ts`, `src/core/export/tmbChecklist.ts`
 - Modify: `src/worker/db.ts`, `src/worker/routes/edits.ts`
-- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`
+- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`, `Fairness.svelte` (one word)
 - Test: `tests/core/score.test.ts`, `tests/core/exports.test.ts`, `tests/worker/api.test.ts`, `tests/worker/exports.test.ts`
 
 **Acceptance Criteria:**
 - [ ] `grep -rniE "contested" src` finds only the old key names in `settings.ts` `RENAMED`
 - [ ] Saving an order leaves the database's `contested` value alone
 - [ ] Every item shows the editor to officers; visitors see saved orders only
+- [ ] An officer's unsaved edits survive a failed save or a lapsed sign-in
 - [ ] One-name orders are exported
 
 **Verify:** all three checks, plus the grep above
@@ -719,22 +720,26 @@ Add an Onyxia's Lair item with an order and check that Gargul includes it.
     expect(await env.DB.prepare('SELECT contested FROM decisions WHERE item_id = 1').first()).toEqual({ contested: 'auto' });
 ```
 
-The note test keeps sending `contested: 'yes'` (a page left open across the deploy) and also asserts that the column is still `auto`. Elsewhere drop `contested` from decision bodies. `tests/worker/exports.test.ts`: insert the decision without `contested`.
+The note test keeps sending `contested: 'yes'` (a page left open across the deploy) and also asserts that the column is still `auto`. Follow it with a save that omits the field: `put('/api/decisions/1', { note: 'hunters first', version: 2 }, cookie)` returns 200. Its note text stays the same because a later conflict test reads it. Elsewhere drop `contested` from decision bodies. `tests/worker/exports.test.ts`: insert the decision without `contested`.
 
 - [ ] **Step 2: Run.** Expected: FAIL.
 
-- [ ] **Step 3: Core.** `types.ts`: delete `Contested`; `Decision` is `{ itemId: number; note: string | null; version: number }`. `score.ts`: delete `Suggestion`, `suggestion`, `effectiveContested`; rename `contestedScore` to `demandScore`. Exports: drop the `effectiveContested` import and conditions (`tmbChecklist.ts` always fills `ours`). `itemsCsv`:
+- [ ] **Step 3: Core.** `types.ts`: delete `Contested`; `Decision` is `{ itemId: number; note: string | null; version: number }`. `score.ts`: delete `Suggestion`, `suggestion`, `effectiveContested`; rename `contestedScore` to `demandScore`. Exports: drop the `effectiveContested` import and conditions (`tmbChecklist.ts` always fills `ours`). Add to `positions.ts`:
 
 ```ts
 /** Raiders on the item's effective order. */
-const nameCount = (ix: Index, itemId: number) => effectiveOrder(ix, itemId).reduce((n, g) => n + g.characters.length, 0);
+export function nameCount(ix: Index, itemId: number, groups?: OrderGroups): number {
+  return effectiveOrder(ix, itemId, groups).reduce((n, g) => n + g.characters.length, 0);
+}
+```
 
+Use it in `fairness.ts` `contentionWeight` (`perRival * Math.max(0, nameCount(ix, itemId, groups) - 1)`) and in `sheetCsv.ts`:
+
+```ts
 export function itemsCsv(ix: Index): string {
   return toCsv([['Boss', 'Item', 'Names'], ...raidItems(ix).map((i) => [i.boss, i.name, String(nameCount(ix, i.itemId))])]);
 }
 ```
-
-Put `nameCount` in `positions.ts` as an export (Items needs it), and have `fairness.ts` `contentionWeight` keep its own `groups` override by giving `nameCount` an optional third `groups` argument passed to `effectiveOrder`.
 
 - [ ] **Step 4: Worker.** `db.ts`: drop `contested` from the decisions mapping and the `Contested` import; replace `setDecisionStmt` with:
 
@@ -768,7 +773,29 @@ One chip `No loot order · {counts.noOrder}` (rows where `!r.saved`) replaces th
   const start = () => (saved.length ? saved : suggested).map((g) => [...g]);
 ```
 
-Move `suggested` above `start`. The reset effect must also run when sign-in changes: read `const o = officer;` at its top, add `|| o !== lastOfficer` to the condition, and set `lastOfficer = o` (initially `null`). Rename `isSuggestion` to `unsaved` everywhere, and show the tag as `{sameOrder(groups, suggested) ? 'Suggested, not saved' : 'Not saved'}`. After the list: `{#if !officer && groups.length === 0}<p class="muted small">No loot order yet.</p>{/if}`.
+Move `suggested` above `start`. A sign-in change must swap the suggestion in or out, but only if the list is untouched: `/me` is reloaded after every write, even a failed one, so a lapsed session must not wipe an officer's edits. Replace the reset effect (import `untrack` from `svelte`):
+
+```ts
+  let lastSaved: OrderGroups | null = null;
+  let lastConflicts = -1;
+  let lastOfficer: boolean | null = null;
+  let lastStart: OrderGroups = [];
+  $effect(() => {
+    const c = store.conflicts, o = officer;
+    const untouched = untrack(() => sameOrder(groups, lastStart));
+    if (lastSaved === null || c !== lastConflicts || !sameOrder(saved, lastSaved) || (o !== lastOfficer && untouched)) {
+      groups = start();
+      lastStart = start();
+      lastSaved = saved.map((g) => [...g]);
+      lastConflicts = c;
+    }
+    lastOfficer = o;
+  });
+```
+
+ Rename `isSuggestion` to `unsaved` everywhere, and show the tag as `{sameOrder(groups, suggested) ? 'Suggested, not saved' : 'Not saved'}`. After the list: `{#if !officer && groups.length === 0}<p class="muted small">No loot order yet.</p>{/if}`.
+
+`Fairness.svelte`: "Wants {sel.wants} contested items" → "Wants {sel.wants} items" (Task 5 rewrites the rest of the line).
 
 `Exports.svelte`: Gargul text "Every saved loot order, received raiders left out."; items.csv text "(every drop, with the number of names on its order)".
 
@@ -810,7 +837,7 @@ test('orderedWithoutSlot lists in-raid items with an order and no slot', () => {
 
 ```svelte
 {#if noSlot.length}
-  <p class="muted" style="font-size:13px"><span class="tag warn">No slot</span> {noSlot.length} {noSlot.length === 1 ? 'item counts' : 'items count'} separately until {noSlot.length === 1 ? 'its slot is' : 'their slots are'} filled in on the Imports tab:
+  <p class="muted" style="font-size:13px"><span class="tag warn">No slot</span> {noSlot.length} {noSlot.length === 1 ? 'item counts' : 'items count'} separately until {noSlot.length === 1 ? 'its slot is' : 'their slots are'} known. Fetch the sims on the Imports tab first, then fill in any that are left by hand:
     {#each noSlot as it, i (it.itemId)}{i ? ', ' : ' '}<button class="linklike item-name" onclick={() => open(it.itemId)}>{it.name}</button>{/each}
   </p>
 {/if}
@@ -833,16 +860,17 @@ git add src tests && git commit -m "feat(web): show shared orders, same-slot ite
 **Files:** none changed unless a defect turns up. Seed SQL goes in the session scratch folder, not the repo.
 
 **Acceptance Criteria:**
-- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves and Shockseed Amulet read "same slot"
+- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves, Shockseed Amulet and Shawl of the Seventh Vision read "same slot"
 - [ ] An item with no order can be given one by an officer, and it appears in the Gargul text
-- [ ] Signed out, an item without an order reads "No loot order yet."
+- [ ] Signed in, an item with demand and no order shows "Suggested, not saved", then "Not saved" once reordered or added to
+- [ ] Signed out, both items without an order read "No loot order yet."
 - [ ] Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved
 
 **Verify:** the list above, by hand, plus all three checks once more
 
 **Steps:**
 
-- [ ] **Step 1: Local setup.** `.dev.vars` from `.dev.vars.example` with throwaway values (it is git-ignored), then `npm run db:migrate:local`. Generate INSERTs for items, characters and `loot_order` from `tests/fixtures/first-pass.json`, taking names and raids from `tests/fixtures/tmb-forever-loot.csv` where present, otherwise Hyjal Summit. Load with `npx wrangler d1 execute loot-council --local --file <seed.sql>`. Never pass `--remote`.
+- [ ] **Step 1: Local setup.** `.dev.vars` from `.dev.vars.example` with throwaway values (it is git-ignored), then `npm run db:migrate:local`. Generate INSERTs for items, characters and `loot_order` from `tests/fixtures/first-pass.json`, taking names and raids from `tests/fixtures/tmb-forever-loot.csv` where present, otherwise Hyjal Summit. Also seed two Hyjal items from that CSV with no order: one with `wishlist_entries` rows for two of the raiders, one with no demand. Load with `npx wrangler d1 execute loot-council --local --file <seed.sql>`. Never pass `--remote`.
 - [ ] **Step 2: Run** `npm run dev`, open `/cringe/loot-council/`, and work through the criteria. Stop the server afterwards.
 - [ ] **Step 3: Review the whole branch** with superpowers-extended-cc:requesting-code-review, and fix what it finds.
 

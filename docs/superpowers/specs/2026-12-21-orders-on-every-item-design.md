@@ -95,6 +95,8 @@ With position weights at defaults, nothing received, and slots from Wowhead, the
 
 Orders saved on items marked "Not contested", or set back to Auto with low demand, are hidden today and will show, export and count after the deploy. Review this list. Some `auto` rows are already visible, so do not clear it in bulk. To clear a stale order, set the item to Contested, remove every raider and save.
 
+After deploying, run the sim import again. Tier tokens already in the database have no slot until then, so they would escape the once-per-slot rule.
+
 Two more things to know about adding Onyxia:
 
 - If settings were ever saved, the live list will start as Hyjal Summit only. Tick Onyxia's Lair in Settings after deploying.

@@ -85,9 +85,15 @@
       "id": 4,
       "subject": "Task 4: Remove contested",
       "status": "pending",
-      "description": "**Goal:** No code reads or writes the contested flag; every item has an order editor and every saved order is exported.\n\n**Files:**\n- Modify: `src/core/types.ts`, `score.ts`, `export/gargul.ts`, `export/sheetCsv.ts`, `export/tmbChecklist.ts`\n- Modify: `src/worker/db.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`\n- Test: `tests/core/score.test.ts`, `tests/core/exports.test.ts`, `tests/worker/api.test.ts`, `tests/worker/exports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`\n- [ ] Saving an order leaves the database's `contested` value alone\n- [ ] Every item shows the editor to officers; visitors see saved orders only\n- [ ] One-name orders are exported\n\n**Verify:** all three checks, plus the grep above",
+      "description": "**Goal:** No code reads or writes the contested flag; every item has an order editor and every saved order is exported.\n\n**Files:**\n- Modify: `src/core/types.ts`, `src/core/score.ts`, `src/core/positions.ts`, `src/core/fairness.ts`, `src/core/export/gargul.ts`, `src/core/export/sheetCsv.ts`, `src/core/export/tmbChecklist.ts`\n- Modify: `src/worker/db.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`, `Fairness.svelte` (one word)\n- Test: `tests/core/score.test.ts`, `tests/core/exports.test.ts`, `tests/worker/api.test.ts`, `tests/worker/exports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`\n- [ ] Saving an order leaves the database's `contested` value alone\n- [ ] Every item shows the editor to officers; visitors see saved orders only\n- [ ] An officer's unsaved edits survive a failed save or a lapsed sign-in\n- [ ] One-name orders are exported\n\n**Verify:** all three checks, plus the grep above",
       "metadata": {
         "files": [
+          "src/core/export/gargul.ts",
+          "src/core/export/sheetCsv.ts",
+          "src/core/export/tmbChecklist.ts",
+          "src/core/fairness.ts",
+          "src/core/positions.ts",
+          "src/core/score.ts",
           "src/core/types.ts",
           "src/web/lib/api.ts",
           "src/web/lib/store.svelte.ts",
@@ -104,6 +110,7 @@
           "`grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`",
           "Saving an order leaves the database's `contested` value alone",
           "Every item shows the editor to officers; visitors see saved orders only",
+          "An officer's unsaved edits survive a failed save or a lapsed sign-in",
           "One-name orders are exported"
         ]
       },
@@ -136,14 +143,15 @@
       "id": 6,
       "subject": "Task 6: Check it in the running app",
       "status": "pending",
-      "description": "**Goal:** The first pass, loaded into a local copy, behaves as the spec says in a browser.\n\n**Files:** none changed unless a defect turns up. Seed SQL goes in the session scratch folder, not the repo.\n\n**Acceptance Criteria:**\n- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves and Shockseed Amulet read \"same slot\"\n- [ ] An item with no order can be given one by an officer, and it appears in the Gargul text\n- [ ] Signed out, an item without an order reads \"No loot order yet.\"\n- [ ] Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved\n\n**Verify:** the list above, by hand, plus all three checks once more",
+      "description": "**Goal:** The first pass, loaded into a local copy, behaves as the spec says in a browser.\n\n**Files:** none changed unless a defect turns up. Seed SQL goes in the session scratch folder, not the repo.\n\n**Acceptance Criteria:**\n- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves, Shockseed Amulet and Shawl of the Seventh Vision read \"same slot\"\n- [ ] An item with no order can be given one by an officer, and it appears in the Gargul text\n- [ ] Signed in, an item with demand and no order shows \"Suggested, not saved\", then \"Not saved\" once reordered or added to\n- [ ] Signed out, both items without an order read \"No loot order yet.\"\n- [ ] Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved\n\n**Verify:** the list above, by hand, plus all three checks once more",
       "metadata": {
         "files": [],
         "verifyCommand": "npm run test:core && npm run test:worker && npm run typecheck",
         "acceptanceCriteria": [
-          "Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves and Shockseed Amulet read \"same slot\"",
+          "Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves, Shockseed Amulet and Shawl of the Seventh Vision read \"same slot\"",
           "An item with no order can be given one by an officer, and it appears in the Gargul text",
-          "Signed out, an item without an order reads \"No loot order yet.\"",
+          "Signed in, an item with demand and no order shows \"Suggested, not saved\", then \"Not saved\" once reordered or added to",
+          "Signed out, both items without an order read \"No loot order yet.\"",
           "Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved"
         ]
       },
