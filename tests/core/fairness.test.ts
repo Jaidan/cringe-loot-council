@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildIndex } from '../../src/core/index';
-import { awardWeight, contentionWeight, fairness, positionWeight, whatIf } from '../../src/core/fairness';
+import { awardWeight, contentionWeight, fairness, orderedWithoutSlot, positionWeight, whatIf } from '../../src/core/fairness';
 import { entriesFromGroups } from '../../src/core/positions';
 import { DEFAULT_SETTINGS } from '../../src/core/settings';
 import type { Snapshot } from '../../src/core/types';
@@ -88,6 +88,21 @@ describe('fairness', () => {
     close(a.score, 1);
     expect(a).toMatchObject({ firsts: 2, shared: 2 });
     expect(a.positions.map((p) => [p.itemId, p.counted])).toEqual([[1, true], [2, false]]);
+  });
+  test('a planned item adds only what it is worth beyond a received item in its slot', () => {
+    const neck = { slot: 'Neck' };
+    const s = snap({
+      items: [item(1, 'Received', neck), item(2, 'Better', neck), item(3, 'Worse', neck)], characters: [char('A'), char('B'), char('C')],
+      received: [{ character: 'A', itemId: 1, receivedAt: '2026-12-12', awardWeight: 0.75 }],
+      orders: [...entriesFromGroups(2, [['A'], ['B'], ['C']]), ...entriesFromGroups(3, [['B'], ['A'], ['C']])],
+    });
+    const a = fairness(buildIndex(s)).raiders.find((x) => x.name === 'A')!;
+    close(a.score, 1); // 0.75 received, plus 0.25 of the better item's 1.0; the worse item's 0.5 adds nothing
+    expect(a.positions.map((p) => [p.itemId, p.counted])).toEqual([[2, true], [3, false]]);
+  });
+  test('orderedWithoutSlot lists in-raid items with an order and no slot', () => {
+    const ix = buildIndex(snap({ items: [item(1), item(2, 'Ring', { slot: 'Finger' }), item(3), item(4, 'Other', { raid: 'Barrow Deeps' })], characters: [char('A')], orders: [1, 2, 4].flatMap((id) => entriesFromGroups(id, [['A']])) }));
+    expect(orderedWithoutSlot(ix).map((i) => i.itemId)).toEqual([1]);
   });
   test('whatIf: a new name raises the weight for everyone on the item', () => {
     const s = three([['A'], ['B']]);

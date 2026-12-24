@@ -1,9 +1,12 @@
 <script lang="ts">
+  import { orderedWithoutSlot } from '../../core/fairness';
   import { store } from '../lib/store.svelte';
 
   const report = $derived(store.report!);
   const ix = $derived(store.ix!);
   const settings = $derived(store.snapshot!.settings);
+  const noSlot = $derived(orderedWithoutSlot(ix));
+  const open = (id: number) => { store.selectedItem = id; location.hash = '#/items'; };
   const max = $derived(Math.max(0.0001, ...report.raiders.map((r) => r.score)));
   let selected = $state<string | null>(null);
   const sel = $derived(report.raiders.find((r) => r.name === selected) ?? null);
@@ -33,11 +36,16 @@
       <div class="panel"><div class="kicker">Well ahead (over {settings.aheadAt}× avg)</div><div class="num big" style="color:var(--warn)">{report.ahead.length}</div></div>
       <div class="panel"><div class="kicker">Well behind (under {settings.behindAt}× avg)</div><div class="num big" style="color:var(--todo)">{report.behind.length}</div></div>
     </div>
+    {#if noSlot.length}
+      <p class="muted" style="font-size:13px"><span class="tag warn">No slot</span> {noSlot.length} {noSlot.length === 1 ? 'item counts' : 'items count'} separately until {noSlot.length === 1 ? 'its slot is' : 'their slots are'} known. Fetch the sims on the Imports tab first, then fill in any that are left by hand:
+        {#each noSlot as it, i (it.itemId)}{i ? ', ' : ' '}<button class="linklike item-name" onclick={() => open(it.itemId)}>{it.name}</button>{/each}
+      </p>
+    {/if}
     <div class="tablebox">
       <table class="t">
         <thead><tr>
-          <th scope="col" style="width:20%">Raider</th><th scope="col" style="width:36%">Score vs average</th>
-          <th scope="col" style="width:8%">#1</th><th scope="col" style="width:8%">#2</th><th scope="col" style="width:10%">Top 3</th>
+          <th scope="col" style="width:20%">Raider</th><th scope="col" style="width:27%">Score vs average</th>
+          <th scope="col" style="width:8%">#1</th><th scope="col" style="width:8%">#2</th><th scope="col" style="width:10%">Top 3</th><th scope="col" style="width:9%">Shared</th>
           <th scope="col" style="width:8%">Wants</th><th scope="col" style="width:10%">Received</th>
         </tr></thead>
         <tbody>
@@ -48,13 +56,13 @@
                 <div class="bar"><span style={`width:${(r.score / max) * 100}%;background:${tone(r.name)}`}></span><i class="avg" style={`left:${(report.average / max) * 100}%`}></i></div>
                 <span class="num" style={`color:${tone(r.name)}`}>{r.score.toFixed(2)}</span>
               </div></td>
-              <td class="num">{r.firsts}</td><td class="num">{r.seconds}</td><td class="num">{r.top3}</td><td class="num">{r.wants}</td><td class="num">{r.received}</td>
+              <td class="num">{r.firsts}</td><td class="num">{r.seconds}</td><td class="num">{r.top3}</td><td class="num">{r.shared}</td><td class="num">{r.wants}</td><td class="num">{r.received}</td>
             </tr>
           {/each}
         </tbody>
       </table>
     </div>
-    <p class="muted" style="font-size:13px">The light tick on each bar is the roster average.</p>
+    <p class="muted" style="font-size:13px">The light tick on each bar is the roster average. Shared is the number of loot orders with at least one other raider. Each gear slot counts once.</p>
   </main>
 
   <aside>
@@ -62,12 +70,12 @@
       <section class="panel">
         <div class="kicker">Selected{ahead.has(sel.name) ? ' · ahead' : behind.has(sel.name) ? ' · behind' : ''}</div>
         <h2 class={`cls-${ix.char(sel.name)?.class ?? ''}`} style="font-size:22px;margin:4px 0 12px">{sel.name}</h2>
-        <p class="muted" style="font-size:14px">Wants {sel.wants} items · on {sel.positions.length} loot orders · received {sel.received}.</p>
+        <p class="muted" style="font-size:14px">Wants {sel.wants} items · on {sel.positions.length} loot orders, {sel.shared} shared · received {sel.received}.</p>
         <ul class="positions">
           {#each [...sel.positions].sort((a, b) => b.value - a.value) as p (p.itemId)}
-            <li>
-              <button class="linklike item-name" onclick={() => { store.selectedItem = p.itemId; location.hash = '#/items'; }}>{ix.item(p.itemId)?.name}</button>
-              <span class="muted">#{p.position}{p.tieSize > 1 ? ' tied' : ''} · <span class="num">{p.value.toFixed(2)}</span></span>
+            <li class:off={!p.counted}>
+              <button class="linklike item-name" onclick={() => open(p.itemId)}>{ix.item(p.itemId)?.name}</button>
+              <span class="muted">#{p.position}{p.tieSize > 1 ? ' tied' : ''} · <span class="num">{p.value.toFixed(2)}</span>{#if !p.counted} · same slot{/if}</span>
             </li>
           {/each}
         </ul>
@@ -96,6 +104,7 @@
   .linklike { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
   .positions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
   .positions li { display: flex; gap: 8px; justify-content: space-between; }
+  .positions li.off { opacity: .55; }
   .weights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .weights label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
   .weights input { width: 100%; font-family: var(--font-num); }
