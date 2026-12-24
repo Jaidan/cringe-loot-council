@@ -87,7 +87,7 @@ export function planSims(current: Snapshot, parsed: ParsedSims): Plan<{ profiles
           changed.add(tok.itemId);
           tokens++;
         }
-        if (tok.slot === null && info.slot) { tok.slot = info.slot; changed.add(tok.itemId); }
+        if (tok.slot === null && info.slot) { tok.slot = info.slot; changed.add(tok.itemId); filled++; }
       }
     }
   }

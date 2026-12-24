@@ -15,13 +15,19 @@ function hand(key: string): Hand | null {
 const sum = (set: SlotEntry[]) => set.reduce((t, e) => t + e.value, 0);
 const receivedIn = (set: SlotEntry[]) => set.filter((e) => e.received).length;
 
-/** Negative when `a` is the better set: value, then more received, then more items, then better position, then lower item id. */
+/** Compares two same-length lists of numbers after sorting each ascending. */
+function compareSorted(a: number[], b: number[]): number {
+  const y = [...b].sort((m, n) => m - n);
+  return [...a].sort((m, n) => m - n).reduce((diff, v, i) => diff || v - y[i]!, 0);
+}
+
+/** Negative when `a` is the better set: value, then more received, then more items, then better positions, then lower item ids. */
 function compareSets(a: SlotEntry[], b: SlotEntry[]): number {
   const dv = sum(b) - sum(a);
   if (Math.abs(dv) > EPS) return dv;
   return receivedIn(b) - receivedIn(a) || b.length - a.length ||
-    Math.min(...a.map((e) => e.position)) - Math.min(...b.map((e) => e.position)) ||
-    Math.min(...a.map((e) => e.itemId)) - Math.min(...b.map((e) => e.itemId));
+    compareSorted(a.map((e) => e.position), b.map((e) => e.position)) ||
+    compareSorted(a.map((e) => e.itemId), b.map((e) => e.itemId));
 }
 
 function wearableSets(key: string, entries: SlotEntry[]): SlotEntry[][] {
@@ -52,7 +58,9 @@ export function countedEntries(entries: SlotEntry[]): Set<SlotEntry> {
   for (const [key, group] of groups) {
     const best = wearableSets(key, group).sort(compareSets)[0]!;
     const received = group.filter((e) => e.received);
-    for (const e of sum(received) > sum(best) + EPS ? received : best) out.add(e);
+    const over = sum(received) - sum(best);
+    const useReceived = over > EPS || (over >= -EPS && received.length > receivedIn(best));
+    for (const e of useReceived ? received : best) out.add(e);
   }
   return out;
 }

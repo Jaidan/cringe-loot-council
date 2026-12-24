@@ -36,6 +36,22 @@ describe('other slots', () => {
   });
 });
 
+describe('ties between two-item sets', () => {
+  const picked = (...entries: SlotEntry[]) => { const c = countedEntries(entries); return entries.filter((x) => c.has(x)).map((x) => x.itemId).sort(); };
+  const ring = (itemId: number, position: number, extra: Partial<SlotEntry> = {}) => e('Finger', 1, { itemId, position, ...extra });
+  test('the second item is picked by position before item id', () => {
+    expect(picked(ring(9, 1), ring(1, 3), ring(5, 2))).toEqual([5, 9]);
+  });
+  test('input order does not matter', () => {
+    const trinket = (itemId: number) => e('Trinket', 1, { itemId });
+    expect(picked(trinket(1), trinket(2), trinket(3))).toEqual([1, 2]);
+    expect(picked(trinket(1), trinket(3), trinket(2))).toEqual([1, 2]);
+  });
+  test('a received ring does not hide the planned positions', () => {
+    expect(picked(ring(2, 0, { received: true }), ring(3, 2), ring(4, 1))).toEqual([2, 4]);
+  });
+});
+
 describe('received items', () => {
   const got = { received: true, position: 0 };
   test('a better planned item replaces it, a worse one adds nothing', () => {
@@ -44,6 +60,9 @@ describe('received items', () => {
   });
   test('never less than what was received in the slot', () => {
     expect(counted(e('Neck', 0.5, got), e('Neck', 0.6, got), e('Neck', 1))).toEqual([true, true, false]);
+  });
+  test('received items win when their sum equals a planned item', () => {
+    expect(counted(e('Neck', 0.5, got), e('Neck', 0.5, got), e('Neck', 1))).toEqual([true, true, false]);
   });
   test('received wins a tie, then more items, then position', () => {
     expect(counted(e('Neck', 1), e('Neck', 1, got))).toEqual([false, true]);
