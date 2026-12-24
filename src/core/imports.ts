@@ -1,4 +1,4 @@
-import { contentionWeight } from './fairness';
+import { awardWeight } from './fairness';
 import { buildIndex, inRaid } from './index';
 import { nameKey } from './names';
 import type { ParsedCharacters } from './parse/tmbCharacters';
@@ -48,7 +48,7 @@ export function planCharacters(current: Snapshot, parsed: ParsedCharacters): Pla
     const key = `${nameKey(r.character)}|${r.itemId}|${r.receivedAt}`;
     if (have.has(key)) continue;
     have.add(key);
-    newReceived.push({ ...r, awardWeight: contentionWeight(ix, it) });
+    newReceived.push({ ...r, awardWeight: awardWeight(ix, it.itemId) });
   }
 
   return {

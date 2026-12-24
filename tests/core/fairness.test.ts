@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildIndex } from '../../src/core/index';
-import { contentionWeight, fairness, positionWeight, whatIf } from '../../src/core/fairness';
+import { awardWeight, contentionWeight, fairness, positionWeight, whatIf } from '../../src/core/fairness';
 import { entriesFromGroups } from '../../src/core/positions';
 import { DEFAULT_SETTINGS } from '../../src/core/settings';
 import type { Snapshot } from '../../src/core/types';
@@ -9,7 +9,7 @@ import { char, item, snap } from './helpers';
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 6);
 
 function three(groups: string[][], extra: Partial<Snapshot> = {}): Snapshot {
-  // A, B, C all "need" item 1 → score 3 → contention weight 1.0 → auto-contested
+  // A, B, C all "need" item 1 → three names → weight 1.0
   return snap({
     items: [item(1)],
     characters: [char('A', 'p'), char('B', 'p'), char('C', 'p')],
@@ -25,11 +25,21 @@ describe('weights', () => {
     close(positionWeight(1, 2, DEFAULT_SETTINGS), 0.75);
     close(positionWeight(3, 3, DEFAULT_SETTINGS), (0.25 + 0.1 + 0.1) / 3);
   });
-  test('contention weight is clamped', () => {
-    const ix = buildIndex(three([['A']]));
-    close(contentionWeight(ix, ix.item(1)!), 1);
-    const empty = buildIndex(snap({ items: [item(2)] }));
-    close(contentionWeight(empty, empty.item(2)!), 0.1);
+  test('contention weight grows with each rival', () => {
+    const names = [...'ABCDEFGHI'];
+    const weight = (groups: string[][], extra: Partial<Snapshot> = {}) => contentionWeight(buildIndex(snap({ items: [item(1)], characters: names.map((n) => char(n)), orders: entriesFromGroups(1, groups), ...extra })), 1);
+    close(weight([]), 0);
+    close(weight([['A']]), 0);
+    close(weight([['A'], ['B']]), 0.5);
+    close(weight([['A', 'B'], ['C']]), 1); // tied raiders are separate rivals
+    close(weight(names.map((n) => [n])), 4);
+    close(weight([['A'], ['B'], ['C']], { received: [{ character: 'A', itemId: 1, receivedAt: 'x', awardWeight: 1 }] }), 0.5);
+    close(weight([['A'], ['B'], ['C']], { characters: [char('A'), char('B'), char('C', null, { active: false })] }), 0.5);
+  });
+  test('award weight has a floor', () => {
+    close(awardWeight(buildIndex(three([])), 1), 0.1);
+    close(awardWeight(buildIndex(three([['A']])), 1), 0.1);
+    close(awardWeight(buildIndex(three([['A'], ['B'], ['C']])), 1), 1);
   });
 });
 
@@ -41,7 +51,7 @@ describe('fairness', () => {
     close(r.average, 1.75 / 3);
     expect(r.ahead).toEqual(['A']);
     expect(r.behind).toEqual(['C']);
-    expect(by.A!).toMatchObject({ firsts: 1, seconds: 0, top3: 1, wants: 1, received: 0 });
+    expect(by.A!).toMatchObject({ firsts: 1, seconds: 0, top3: 1, wants: 1, received: 0, shared: 1 });
   });
   test('ties share weight', () => {
     const r = fairness(buildIndex(three([['A', 'B'], ['C']])));
@@ -49,14 +59,11 @@ describe('fairness', () => {
     close(by.A!, 0.75); close(by.B!, 0.75); close(by.C!, 0.25);
   });
   test('received counts pos1 x awardWeight and the order moves up', () => {
-    const r = fairness(buildIndex(three([['A'], ['B'], ['C']], {
-      received: [{ character: 'A', itemId: 1, receivedAt: '2026-12-12', awardWeight: 1.2 }],
-      decisions: [{ itemId: 1, contested: 'yes', note: null, version: 1 }],
-    })));
+    const r = fairness(buildIndex(three([['A'], ['B'], ['C']], { received: [{ character: 'A', itemId: 1, receivedAt: '2026-12-12', awardWeight: 1.2 }] })));
     const by = Object.fromEntries(r.raiders.map((x) => [x.name, x.score]));
     close(by.A!, 1.2);
-    close(by.B!, 2 / 3);       // score now 2 (A received) → weight 2/3, B is effective #1
-    close(by.C!, (2 / 3) * 0.5);
+    close(by.B!, 0.5);  // two names left → weight 0.5, B is effective #1
+    close(by.C!, 0.25);
   });
   test('received loot from another raid does not change fairness', () => {
     const plain = fairness(buildIndex(three([['A'], ['B'], ['C']])));
@@ -67,9 +74,24 @@ describe('fairness', () => {
     expect(withOnyxia.raiders).toEqual(plain.raiders);
     expect(withOnyxia.raiders.every((r) => r.received === 0)).toBe(true);
   });
-  test('uncontested items do not count positions', () => {
-    const r = fairness(buildIndex(three([['A']], { decisions: [{ itemId: 1, contested: 'no', note: null, version: 1 }] })));
-    expect(r.raiders.every((x) => x.score === 0)).toBe(true);
+  test('a one-name order shows as #1 but is worth nothing', () => {
+    const a = fairness(buildIndex(three([['A']]))).raiders.find((x) => x.name === 'A')!;
+    expect(a).toMatchObject({ score: 0, firsts: 1, top3: 1, shared: 0 });
+    expect(a.positions).toHaveLength(1);
+  });
+  test('two items for one slot count once', () => {
+    const s = snap({
+      items: [item(1, 'Staff', { slot: 'Two-hand staff' }), item(2, 'Sword', { slot: 'Main-hand sword' })], characters: [char('A'), char('B'), char('C')],
+      orders: [...entriesFromGroups(1, [['A'], ['B'], ['C']]), ...entriesFromGroups(2, [['A'], ['B']])],
+    });
+    const a = fairness(buildIndex(s)).raiders.find((x) => x.name === 'A')!;
+    close(a.score, 1);
+    expect(a).toMatchObject({ firsts: 2, shared: 2 });
+    expect(a.positions.map((p) => [p.itemId, p.counted])).toEqual([[1, true], [2, false]]);
+  });
+  test('whatIf: a new name raises the weight for everyone on the item', () => {
+    const s = three([['A'], ['B']]);
+    expect(whatIf(s, 1, [['A'], ['B'], ['C']]).map((d) => [d.name, d.before, d.after])).toEqual([['A', 0.5, 1], ['B', 0.25, 0.5], ['C', 0, 0.25]]);
   });
   test('whatIf reports changed raiders only', () => {
     const s = three([['A'], ['B'], ['C']]);

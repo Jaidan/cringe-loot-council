@@ -40,11 +40,15 @@ describe('planCharacters', () => {
   });
   test('received merge freezes weight for new rows only', () => {
     const plan = planCharacters(current, parsed);
-    // Velgah already received item 1 (Dec 5), so nobody adds demand → contested score 0 → weightFloor 0.1
+    // no loot order → minimum credit
     expect(plan.apply.newReceived).toEqual([{ character: 'Velgah', itemId: 1, receivedAt: '2026-12-12', awardWeight: 0.1 }]);
     expect(plan.summary).toContain('1 new received items');
     expect(plan.summary).toContain('1 received items from other raids ignored');
     expect(plan.summary).toContain('skipped 2 alts and 3 characters in other raid groups');
+  });
+  test('award weight comes from the saved order', () => {
+    const cur = { ...current, received: [], orders: [{ itemId: 1, position: 1, character: 'Velgah' }, { itemId: 1, position: 2, character: 'Gone' }] };
+    expect(planCharacters(cur, parsed).apply.newReceived[0]!.awardWeight).toBe(0.5);
   });
 });
 

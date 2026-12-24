@@ -107,7 +107,7 @@ editRoutes.put('/settings', async (c) => {
     if (typeof v !== expected) throw new BadRequest(`${k} must be a ${expected === 'number' ? 'number' : 'string'}`);
     if (typeof v !== 'number') continue;
     if (!Number.isFinite(v) || v < 0) throw new BadRequest(`${k} must not be negative`);
-    if ((k === 'demandHigh' || k === 'weightCap') && v <= 0) throw new BadRequest(`${k} must be greater than zero`);
+    if (k === 'demandHigh' && v <= 0) throw new BadRequest(`${k} must be greater than zero`);
   }
   const s = await loadSnapshot(c.env.DB);
   const next = mergeSettings({ ...s.settings, ...body.settings });

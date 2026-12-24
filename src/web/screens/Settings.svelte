@@ -8,11 +8,11 @@
     { title: 'Raid', fields: [['raidGroupName', 'TMB raid group to import']] },
     { title: 'Demand', fields: [['simNeed', 'Sim: Need'], ['simIfFree', 'Sim: If free'], ['wlTop', 'Wishlist rank 1-3'], ['wlMid', 'Wishlist rank 4-10'], ['wlLow', 'Wishlist rank 11+'], ['wlOffspec', 'Wishlist off-spec']] },
     { title: 'Demand bar', fields: [['demandHigh', 'High demand at or above'], ['demandLow', 'Low demand at or below']] },
-    { title: 'Fairness', fields: [['weightCap', 'Contention weight cap'], ['weightFloor', 'Contention weight floor'], ['pos1', 'Position #1'], ['pos2', 'Position #2'], ['pos3', 'Position #3'], ['posRest', 'Position #4 and lower'], ['aheadAt', 'Well ahead above (× average)'], ['behindAt', 'Well behind below (× average)']] },
+    { title: 'Fairness', fields: [['perRival', 'Weight per rival'], ['weightFloor', 'Minimum credit for a received item'], ['pos1', 'Position #1'], ['pos2', 'Position #2'], ['pos3', 'Position #3'], ['posRest', 'Position #4 and lower'], ['aheadAt', 'Well ahead above (× average)'], ['behindAt', 'Well behind below (× average)']] },
   ];
 
-  // The Worker rejects negatives, and demandHigh / weightCap at or below 0.
-  const MIN_OF: Partial<Record<Key, number>> = { demandHigh: 0.01, weightCap: 0.01 };
+  // The Worker rejects negatives, and demandHigh at or below 0.
+  const MIN_OF: Partial<Record<Key, number>> = { demandHigh: 0.01 };
   const current = $derived(store.snapshot!.settings);
   let form = $state<Settings>({ ...store.snapshot!.settings });
   // Reset the form only when the saved values change or a write conflicted, never on a reload after a failed save.

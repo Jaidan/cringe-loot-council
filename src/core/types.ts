@@ -38,7 +38,7 @@ export interface Settings {
   simNeed: number; simIfFree: number;
   wlTop: number; wlMid: number; wlLow: number; wlOffspec: number;
   demandHigh: number; demandLow: number;
-  weightCap: number; weightFloor: number;
+  perRival: number; weightFloor: number;
   pos1: number; pos2: number; pos3: number; posRest: number;
   aheadAt: number; behindAt: number;
 }

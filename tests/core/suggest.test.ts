@@ -15,8 +15,7 @@ test('orders by demand, then fairness, then gain', () => {
       { simProfile: 'q', itemId: 2, rating: 'need', gain: 1, metric: 'dps' },
     ],
     wishlist: [{ character: 'C', itemId: 1, rank: 8, isOffspec: false }, { character: 'C', itemId: 2, rank: 1, isOffspec: false }],
-    decisions: [{ itemId: 2, contested: 'yes', note: null, version: 1 }],
-    orders: entriesFromGroups(2, [['A']]),     // A already #1 on item 2, so A is "ahead" of D
+    orders: entriesFromGroups(2, [['A'], ['C']]), // A is #1 of two on item 2, so A is "ahead" of D
     received: [],
   }));
   // demand on item 1: A 1, B 1, D 1, C 0.75. A and D share profile p (gain 5); B gain 9.
