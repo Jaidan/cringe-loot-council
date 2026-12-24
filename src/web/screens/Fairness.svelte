@@ -37,8 +37,9 @@
       <div class="panel"><div class="kicker">Well behind (under {settings.behindAt}× avg)</div><div class="num big" style="color:var(--todo)">{report.behind.length}</div></div>
     </div>
     {#if noSlot.length}
-      <p class="muted" style="font-size:13px"><span class="tag warn">No slot</span> {noSlot.length} {noSlot.length === 1 ? 'item counts' : 'items count'} separately until {noSlot.length === 1 ? 'its slot is' : 'their slots are'} known. Fetch the sims on the Imports tab first, then fill in any that are left by hand:
-        {#each noSlot as it, i (it.itemId)}{i ? ', ' : ' '}<button class="linklike item-name" onclick={() => open(it.itemId)}>{it.name}</button>{/each}
+      <p class="muted" style="font-size:13px"><span class="tag warn">No slot</span> {noSlot.length} {noSlot.length === 1 ? 'item counts' : 'items count'} separately until {noSlot.length === 1 ? 'its slot is' : 'their slots are'} known:
+        {#each noSlot as it, i (it.itemId)}{i ? ', ' : ' '}<button class="linklike item-name" onclick={() => open(it.itemId)}>{it.name}</button>{/each}.
+        {#if store.me.officer}Fetch the sims on the Imports tab first, then fill in any that are left by hand there.{/if}
       </p>
     {/if}
     <div class="tablebox">
@@ -104,7 +105,7 @@
   .linklike { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
   .positions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
   .positions li { display: flex; gap: 8px; justify-content: space-between; }
-  .positions li.off { opacity: .55; }
+  .positions li.off .item-name { color: var(--ink-3); }
   .weights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .weights label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); }
   .weights input { width: 100%; font-family: var(--font-num); }
