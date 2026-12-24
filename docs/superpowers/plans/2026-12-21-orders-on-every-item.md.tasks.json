@@ -121,7 +121,7 @@
     {
       "id": 5,
       "subject": "Task 5: Fairness screen",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** The Fairness screen shows shared orders, which items did not count, and items missing a slot.\n\n**Files:**\n- Modify: `src/web/screens/Fairness.svelte`\n- Test: `tests/core/fairness.test.ts`\n\n**Acceptance Criteria:**\n- [ ] A Shared column shows how many orders each raider shares\n- [ ] Items that did not count are muted and marked \"same slot\"\n- [ ] Ordered items with no slot are listed above the table, and each opens its item\n\n**Verify:** `npm run test:core` and `npm run typecheck` \u2192 pass",
       "metadata": {
         "files": [
@@ -142,7 +142,7 @@
     {
       "id": 6,
       "subject": "Task 6: Check it in the running app",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** The first pass, loaded into a local copy, behaves as the spec says in a browser.\n\n**Files:** none changed unless a defect turns up. Seed SQL goes in the session scratch folder, not the repo.\n\n**Acceptance Criteria:**\n- [ ] Fairness shows average 5.45, Thirty Rack ahead, Erboda Everforge behind; Thirty's two staves, Shockseed Amulet and Shawl of the Seventh Vision read \"same slot\"\n- [ ] An item with no order can be given one by an officer, and it appears in the Gargul text\n- [ ] Signed in, an item with demand and no order shows \"Suggested, not saved\", then \"Not saved\" once reordered or added to\n- [ ] Signed out, both items without an order read \"No loot order yet.\"\n- [ ] Unticking Onyxia's Lair removes its items; the last raid cannot be unticked and saved\n\n**Verify:** the list above, by hand, plus all three checks once more",
       "metadata": {
         "files": [],
@@ -160,5 +160,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-24T09:30:07Z"
+  "lastUpdated": "2026-12-24T09:32:58Z"
 }
