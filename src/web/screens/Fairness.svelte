@@ -76,7 +76,7 @@
           {#each [...sel.positions].sort((a, b) => b.value - a.value) as p (p.itemId)}
             <li class:off={!p.counted}>
               <button class="linklike item-name" onclick={() => open(p.itemId)}>{ix.item(p.itemId)?.name}</button>
-              <span class="muted">#{p.position}{p.tieSize > 1 ? ' tied' : ''} · <span class="num">{p.value.toFixed(2)}</span>{#if !p.counted} · same slot{/if}</span>
+              <span class="muted">#{p.position}{p.tieSize > 1 ? ' tied' : ''} · <span class="num">{p.value.toFixed(2)}</span>{#if !p.counted}{' · same slot'}{/if}</span>
             </li>
           {/each}
         </ul>

@@ -1,6 +1,9 @@
 /** One item competing for a gear slot: a planned loot-order position, or an item already received (position 0). */
 export interface SlotEntry { itemId: number; slot: string | null; value: number; received: boolean; position: number }
 
+/** Slot names as the sim pages word them, offered when a slot is typed by hand. */
+export const KNOWN_SLOTS = ['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger', 'Trinket', 'Two-hand', 'One-hand', 'Main-hand', 'Off-hand', 'Ranged / relic'];
+
 type Hand = 'two' | 'one' | 'main' | 'off';
 const EPS = 1e-9;
 const TWO_PER_RAIDER = new Set(['finger', 'trinket']);
@@ -9,6 +12,7 @@ const norm = (slot: string | null) => (slot ?? '').toLowerCase().replace(/[\s-]+
 export const hasSlot = (slot: string | null) => norm(slot) !== '';
 
 function hand(key: string): Hand | null {
+  if (key.startsWith('heldinoffhand') || key.startsWith('shield')) return 'off';
   return key.startsWith('twohand') ? 'two' : key.startsWith('onehand') ? 'one' : key.startsWith('mainhand') ? 'main' : key.startsWith('offhand') ? 'off' : null;
 }
 

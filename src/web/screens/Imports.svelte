@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { KNOWN_SLOTS } from '../../core/slots';
   import { api, type ImportKind, type ImportResult } from '../lib/api';
   import { store } from '../lib/store.svelte';
 
@@ -102,7 +103,8 @@
         <label>Name<input required bind:value={item.name}></label>
         <label>Boss<input required bind:value={item.boss}></label>
         <label>Raid<select bind:value={itemRaid}>{#each raidOptions as r}<option value={r}>{r}</option>{/each}</select></label>
-        <label>Slot<input bind:value={item.slot} placeholder="e.g. Neck"></label>
+        <label>Slot<input bind:value={item.slot} list="known-slots" placeholder="pick from the list"></label>
+        <datalist id="known-slots">{#each KNOWN_SLOTS as s}<option value={s}></option>{/each}</datalist>
         <label>Armor<input bind:value={item.armorType} placeholder="e.g. plate"></label>
         <button class="btn">Save item</button>
       </form>

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { countedEntries, hasSlot, type SlotEntry } from '../../src/core/slots';
+import { countedEntries, hasSlot, KNOWN_SLOTS, type SlotEntry } from '../../src/core/slots';
 
 let id = 0;
 const e = (slot: string | null, value: number, extra: Partial<SlotEntry> = {}): SlotEntry => ({ itemId: ++id, slot, value, received: false, position: 1, ...extra });
@@ -18,6 +18,14 @@ describe('weapons', () => {
   test('one-hand pairs with main-hand or off-hand', () => {
     expect(counted(e('One-hand sword', 1), e('Main-hand sword', 1))).toEqual([true, true]);
     expect(counted(e('One-hand sword', 1), e('Off-hand shield', 1))).toEqual([true, true]);
+  });
+  test.each(['Held In Off-hand', 'Shield'])('"%s" is an off-hand', (slot) => {
+    expect(counted(e('Two-hand staff', 1), e(slot, 0.5))).toEqual([true, false]);
+    expect(counted(e('Two-hand staff', 0.25), e(slot, 0.5))).toEqual([false, true]);
+    expect(counted(e('Main-hand sword', 1), e(slot, 0.5))).toEqual([true, true]);
+  });
+  test('known slot names follow the sim pages', () => {
+    expect(KNOWN_SLOTS).toEqual(['Head', 'Neck', 'Shoulder', 'Back', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet', 'Finger', 'Trinket', 'Two-hand', 'One-hand', 'Main-hand', 'Off-hand', 'Ranged / relic']);
   });
 });
 

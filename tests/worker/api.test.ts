@@ -193,3 +193,17 @@ test('JSON null / non-object bodies are 400, not 500', async () => {
     for (const body of [null, 5, []]) expect((await put(path!, body, cookie, method)).status).toBe(400);
   }
 });
+
+// Last in the file: it saves settings, and earlier tests assert exact settings versions and audit counts.
+test('saving a raids list replaces a stored raid key', async () => {
+  await env.DB.prepare(`UPDATE settings SET json = '{"raid":"Hyjal Summit"}' WHERE id = 1`).run();
+  const before = await state(cookie);
+  expect(before.settings.raids).toEqual(['Hyjal Summit']);
+  const raids = ['Hyjal Summit', "Onyxia's Lair"];
+  expect((await put('/api/settings', { settings: { raids }, version: before.settingsVersion }, cookie)).status).toBe(200);
+  expect((await state(cookie)).settings.raids).toEqual(raids);
+  const row = await env.DB.prepare('SELECT json FROM settings WHERE id = 1').first<{ json: string }>();
+  const stored = JSON.parse(row!.json);
+  expect(stored.raids).toEqual(raids);
+  expect(stored).not.toHaveProperty('raid');
+});
