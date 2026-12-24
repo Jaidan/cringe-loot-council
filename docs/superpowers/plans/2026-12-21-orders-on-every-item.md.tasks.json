@@ -84,7 +84,7 @@
     {
       "id": 4,
       "subject": "Task 4: Remove contested",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** No code reads or writes the contested flag; every item has an order editor and every saved order is exported.\n\n**Files:**\n- Modify: `src/core/types.ts`, `src/core/score.ts`, `src/core/positions.ts`, `src/core/fairness.ts`, `src/core/export/gargul.ts`, `src/core/export/sheetCsv.ts`, `src/core/export/tmbChecklist.ts`\n- Modify: `src/worker/db.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/lib/api.ts`, `src/web/lib/store.svelte.ts`, `src/web/screens/Items.svelte`, `ItemDrawer.svelte`, `OrderEditor.svelte`, `Exports.svelte`, `Fairness.svelte` (one word)\n- Test: `tests/core/score.test.ts`, `tests/core/exports.test.ts`, `tests/worker/api.test.ts`, `tests/worker/exports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] `grep -rniE \"contested\" src` finds only the old key names in `settings.ts` `RENAMED`\n- [ ] Saving an order leaves the database's `contested` value alone\n- [ ] Every item shows the editor to officers; visitors see saved orders only\n- [ ] An officer's unsaved edits survive a failed save or a lapsed sign-in\n- [ ] One-name orders are exported\n\n**Verify:** all three checks, plus the grep above",
       "metadata": {
         "files": [
@@ -160,5 +160,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-24T09:26:57Z"
+  "lastUpdated": "2026-12-24T09:30:07Z"
 }
