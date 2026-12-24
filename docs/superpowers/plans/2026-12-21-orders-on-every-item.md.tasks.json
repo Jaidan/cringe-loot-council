@@ -54,7 +54,7 @@
     {
       "id": 3,
       "subject": "Task 3: Fairness by rivals and slots",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Fairness counts every saved order, weighted by rivals, with each slot counted once.\n\n**Files:**\n- Modify: `src/core/fairness.ts`, `src/core/imports.ts`, `src/core/types.ts`, `src/core/settings.ts`, `src/worker/routes/edits.ts`, `src/web/screens/Settings.svelte`\n- Test: create `tests/core/firstPass.test.ts`, `tests/fixtures/first-pass.json`; modify `tests/core/fairness.test.ts`, `suggest.test.ts`, `imports.test.ts`, `tests/worker/api.test.ts`\n\n**Acceptance Criteria:**\n- [ ] Weights for 1, 2, 3 and 9 names are 0, 0.5, 1 and 4\n- [ ] The first-pass replay gives average 5.45, Thirty Rack 1.59\u00d7 (ahead), Erboda Everforge 0.48\u00d7 (behind)\n- [ ] `weightCap` is gone; `perRival` is editable and may not be negative\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/fairness.test.ts tests/core/firstPass.test.ts` \u2192 pass",
       "metadata": {
         "files": [
@@ -160,5 +160,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-24T09:24:54Z"
+  "lastUpdated": "2026-12-24T09:26:57Z"
 }
