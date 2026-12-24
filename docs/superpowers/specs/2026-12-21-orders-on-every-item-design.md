@@ -1,7 +1,7 @@
 # Loot orders on every item, fairness by rivals and slot: design
 
 Date: 2026-12-21
-Status: direction agreed after the first loot pass, pending written-spec review
+Status: approved and implemented on branch loot-order-every-item
 Changes: `2026-12-16-loot-council-design.md`. Where the two differ, this one wins.
 
 ## Why
@@ -41,12 +41,13 @@ A raider's score is the sum of their slot groups, not of every item.
 
 | Group | What counts | Slot text |
 |---|---|---|
-| Weapons | The better of the best two-hander, or the best one-hand set | starts with `Two-hand`, `One-hand`, `Main-hand` or `Off-hand` |
+| Weapons | The better of the best two-hander, or the best one-hand set | starts with `Two-hand`, `One-hand`, `Main-hand`, `Off-hand`, `Held In Off-hand` or `Shield` |
 | Finger, Trinket | The best two of each | `Finger`, `Trinket` |
 | Every other slot | The best one | the slot text itself |
 
 - A one-hand set is up to two different items: at most one that is main-hand only and at most one that is off-hand only. `One-hand` items fit either hand. A single item is a valid set.
 - Slot text is matched ignoring case, spaces and hyphens, because officers can type it by hand.
+- The Imports form offers the known slot names, because other wording counts as a separate slot.
 - Candidates are the raider's planned positions and their received items in that group. The group's value is the best wearable set, but never less than the sum of what they have received there. So a received item fills its slot, and a planned item there adds only what it is worth beyond that.
 - When two sets tie, the one with more received items wins, then the one with more items, then the higher position, then the lower item id, so the result is stable.
 - An item with no slot is its own group and counts in full.
@@ -96,6 +97,8 @@ With position weights at defaults, nothing received, and slots from Wowhead, the
 Orders saved on items marked "Not contested", or set back to Auto with low demand, are hidden today and will show, export and count after the deploy. Review this list. Some `auto` rows are already visible, so do not clear it in bulk. To clear a stale order, set the item to Contested, remove every raider and save.
 
 After deploying, run the sim import again. Tier tokens already in the database have no slot until then, so they would escape the once-per-slot rule.
+
+Pages left open across the deploy show no items until reloaded, so officers should reload.
 
 Two more things to know about adding Onyxia:
 
