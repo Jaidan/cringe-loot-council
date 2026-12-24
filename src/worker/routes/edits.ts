@@ -2,10 +2,10 @@ import { nameKey } from '../../core/names';
 import { entriesFromGroups, groupsFromEntries } from '../../core/positions';
 import { DEFAULT_SETTINGS, isRaidList, mergeSettings } from '../../core/settings';
 import { SIM_PROFILES } from '../../core/specMap';
-import type { Contested, Item, OrderGroups, StepKind } from '../../core/types';
+import type { Item, OrderGroups, StepKind } from '../../core/types';
 import { BadRequest, newApp, officerName } from '../app';
 import {
-  auditStmt, bumpDecisionVersion, ensureDecisionStmt, loadSnapshot, replaceOrderStmts, setDecisionStmt, tickStmt,
+  auditStmt, bumpDecisionVersion, ensureDecisionStmt, loadSnapshot, replaceOrderStmts, setNoteStmt, tickStmt,
   untickStmt, upsertCharacterStmt, upsertItemStmt,
 } from '../db';
 
@@ -22,7 +22,6 @@ async function readBody<T>(req: { json(): Promise<unknown> }): Promise<T> {
   return b as T;
 }
 
-const CONTESTED: Contested[] = ['yes', 'no', 'auto'];
 const KINDS: StepKind[] = ['add', 'move', 'remove'];
 
 async function conflict(db: D1Database, itemId: number, officer: boolean) {
@@ -56,7 +55,6 @@ editRoutes.put('/orders/:id', async (c) => {
   if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId, c.get('viewer').officer), 409);
   const before = groupsFromEntries(s.orders.filter((o) => o.itemId === itemId));
   await c.env.DB.batch([
-    c.env.DB.prepare(`UPDATE decisions SET contested = 'yes' WHERE item_id = ? AND contested = 'auto'`).bind(itemId),
     ...replaceOrderStmts(c.env.DB, itemId, entriesFromGroups(itemId, groups)),
     auditStmt(c.env.DB, officerName(c.get('viewer')), 'order.save', `item:${itemId}`, before, groups, c.get('now')),
   ]);
@@ -65,15 +63,15 @@ editRoutes.put('/orders/:id', async (c) => {
 
 editRoutes.put('/decisions/:id', async (c) => {
   const itemId = Number(c.req.param('id'));
-  const body = await readBody<{ contested: Contested; note: string | null; version: number }>(c.req);
-  if (!CONTESTED.includes(body.contested) || !Number.isInteger(body.version)) throw new BadRequest('Expected { contested, note, version }');
+  const body = await readBody<{ note: string | null; version: number }>(c.req);
+  if (!Number.isInteger(body.version)) throw new BadRequest('Expected { note, version }');
   const note = body.note ? String(body.note).slice(0, 2000) : null;
   await requireItem(c.env.DB, itemId);
   await ensureDecisionStmt(c.env.DB, itemId).run();
   if (!(await bumpDecisionVersion(c.env.DB, itemId, body.version))) return c.json(await conflict(c.env.DB, itemId, c.get('viewer').officer), 409);
   await c.env.DB.batch([
-    setDecisionStmt(c.env.DB, itemId, body.contested, note),
-    auditStmt(c.env.DB, officerName(c.get('viewer')), 'decision.save', `item:${itemId}`, null, { contested: body.contested, note }, c.get('now')),
+    setNoteStmt(c.env.DB, itemId, note),
+    auditStmt(c.env.DB, officerName(c.get('viewer')), 'decision.save', `item:${itemId}`, null, { note }, c.get('now')),
   ]);
   return c.json({ version: body.version + 1 });
 });

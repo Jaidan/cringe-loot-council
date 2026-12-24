@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { whatIf } from '../../core/fairness';
   import { nameKey } from '../../core/names';
   import { groupsFromEntries } from '../../core/positions';
@@ -12,27 +13,34 @@
   const officer = $derived(store.me.officer);
   const saved = $derived(groupsFromEntries(ix.orderOf(itemId)));
   let groups = $state<OrderGroups>([]);
-  const start = () => (saved.length ? saved : suggestOrder(ix, itemId)).map((g) => [...g]);
+  const suggested = $derived(officer ? suggestOrder(ix, itemId) : []); // visitors only see saved orders
+  const start = () => (saved.length ? saved : suggested).map((g) => [...g]);
   // Reset local edits only when this item's saved order changes or a write conflicted, never on unrelated reloads.
+  // Signing in or out swaps the suggestion only while the list is untouched: /me reloads after every write, even a
+  // failed one, so a lapsed session must not wipe an officer's edits.
   let lastSaved: OrderGroups | null = null;
   let lastConflicts = -1;
+  let lastOfficer: boolean | null = null;
+  let lastStart: OrderGroups = [];
   $effect(() => {
-    const c = store.conflicts;
-    if (lastSaved === null || c !== lastConflicts || !sameOrder(saved, lastSaved)) {
+    const c = store.conflicts, o = officer;
+    const untouched = untrack(() => sameOrder(groups, lastStart));
+    if (lastSaved === null || c !== lastConflicts || !sameOrder(saved, lastSaved) || (o !== lastOfficer && untouched)) {
       groups = start();
+      lastStart = start();
       lastSaved = saved.map((g) => [...g]);
       lastConflicts = c;
     }
+    lastOfficer = o;
   });
 
-  const isSuggestion = $derived(saved.length === 0 && groups.length > 0);
+  const unsaved = $derived(saved.length === 0 && groups.length > 0);
   const dirty = $derived(!sameOrder(groups, saved));
   // Effective positions: received and inactive raiders are skipped, then everyone is re-ranked.
   const positions = $derived(effectivePositions(ix, itemId, groups));
-  const suggested = $derived(suggestOrder(ix, itemId));
   // Every raider removed from a suggestion: no Save (nothing to save), but Reset must stay available.
   const emptied = $derived(groups.length === 0 && !sameOrder(groups, suggested));
-  const canReset = $derived(isSuggestion ? !sameOrder(groups, suggested) : dirty || emptied);
+  const canReset = $derived(unsaved ? !sameOrder(groups, suggested) : dirty || emptied);
   const deltas = $derived(dirty ? whatIf(store.snapshot!, itemId, groups) : []);
   const average = $derived(store.report?.average ?? 0);
   const receivedOn = (n: string) => {
@@ -62,7 +70,7 @@
 </script>
 
 <h3 style="margin:14px 0 8px">Loot order
-  {#if isSuggestion}<span class="tag warn">Suggested, not saved</span>{:else if officer}<span class="muted" style="font-weight:500"> · drag to reorder</span>{/if}
+  {#if unsaved}<span class="tag warn">{sameOrder(groups, suggested) ? 'Suggested, not saved' : 'Not saved'}</span>{:else if officer}<span class="muted" style="font-weight:500"> · drag to reorder</span>{/if}
 </h3>
 
 <ol class="order">
@@ -98,6 +106,7 @@
     </li>
   {/each}
 </ol>
+{#if !officer && groups.length === 0}<p class="muted small">No loot order yet.</p>{/if}
 
 {#if officer}
   <div class="add">
@@ -115,9 +124,9 @@
   </div>
 {/if}
 
-{#if officer && (dirty || isSuggestion || emptied)}
+{#if officer && (dirty || unsaved || emptied)}
   <div class="actions">
-    {#if dirty || isSuggestion}<button class="btn" onclick={() => store.saveOrder(itemId, groups)}>Save order</button>{/if}
+    {#if dirty || unsaved}<button class="btn" onclick={() => store.saveOrder(itemId, groups)}>Save order</button>{/if}
     {#if canReset}<button class="btn ghost" onclick={reset}>Reset</button>{/if}
   </div>
 {/if}

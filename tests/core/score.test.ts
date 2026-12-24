@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { buildIndex } from '../../src/core/index';
-import { contestedScore, effectiveContested, needsDiscussion, raiderDemand, suggestion, wants } from '../../src/core/score';
+import { demandScore, needsDiscussion, raiderDemand, wants } from '../../src/core/score';
 import type { SimResult, WishlistEntry } from '../../src/core/types';
 import { char, item, snap } from './helpers';
 
@@ -26,7 +26,7 @@ describe('raiderDemand', () => {
       received: [{ character: 'A', itemId: 1, receivedAt: '2026-12-12', awardWeight: 1 }],
     }));
     expect(raiderDemand(ix, ix.item(1)!, ix.char('A')!).demand).toBe(0);
-    expect(contestedScore(ix, ix.item(1)!)).toBe(0);
+    expect(demandScore(ix, ix.item(1)!)).toBe(0);
   });
   test('token demand is the max over its pieces', () => {
     const ix = buildIndex(snap({
@@ -39,36 +39,9 @@ describe('raiderDemand', () => {
   });
 });
 
-describe('contested', () => {
-  const s = snap({
-    items: [item(1), item(2), item(3)],
-    characters: ['A', 'B', 'C'].map((n) => char(n, 'p')),
-    simResults: [
-      ...['A', 'B', 'C'].map(() => sim('p', 1, 'need')),
-      sim('p', 2, 'need'), sim('p', 3, 'if_free'),
-    ],
-  });
-  // every raider shares profile p, so each sim row counts once per raider
-  test('scores and suggestions', () => {
-    const ix = buildIndex(s);
-    expect(contestedScore(ix, ix.item(1)!)).toBe(3);
-    expect(suggestion(ix, ix.item(1)!)).toBe('contested');
-    expect(contestedScore(ix, ix.item(2)!)).toBe(3);
-    expect(contestedScore(ix, ix.item(3)!)).toBe(1.5);
-    expect(suggestion(ix, ix.item(3)!)).toBe('uncontested');
-  });
-  test('decisions override auto', () => {
-    const ix = buildIndex({ ...s, decisions: [{ itemId: 1, contested: 'no', note: null, version: 1 }, { itemId: 3, contested: 'yes', note: null, version: 1 }] });
-    expect(effectiveContested(ix, ix.item(1)!)).toBe(false);
-    expect(effectiveContested(ix, ix.item(3)!)).toBe(true);
-    expect(effectiveContested(ix, ix.item(2)!)).toBe(true);
-  });
-  test('borderline under auto is not contested', () => {
-    const ix = buildIndex(snap({ items: [item(1)], characters: [char('A', 'p'), char('B', 'p')], simResults: [sim('p', 1, 'need')] }));
-    expect(contestedScore(ix, ix.item(1)!)).toBe(2);
-    expect(suggestion(ix, ix.item(1)!)).toBe('borderline');
-    expect(effectiveContested(ix, ix.item(1)!)).toBe(false);
-  });
+test('demand score sums over raiders', () => {
+  const ix = buildIndex(snap({ items: [item(1), item(2)], characters: ['A', 'B', 'C'].map((n) => char(n, 'p')), simResults: [sim('p', 1, 'need'), sim('p', 2, 'if_free')] }));
+  expect([1, 2].map((id) => demandScore(ix, ix.item(id)!))).toEqual([3, 1.5]);
 });
 
 describe('needsDiscussion and wants', () => {

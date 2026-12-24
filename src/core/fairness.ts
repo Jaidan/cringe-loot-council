@@ -1,6 +1,6 @@
 import { buildIndex, inRaid, type Index } from './index';
 import { nameKey } from './names';
-import { effectiveOrder } from './positions';
+import { effectiveOrder, nameCount } from './positions';
 import { raiderDemand } from './score';
 import { countedEntries, hasSlot, type SlotEntry } from './slots';
 import type { Item, OrderGroups, Settings, Snapshot } from './types';
@@ -25,8 +25,7 @@ export function positionWeight(position: number, tieSize: number, s: Settings): 
 
 /** `perRival` for every other raider on the effective order: a one-name order is worth nothing. */
 export function contentionWeight(ix: Index, itemId: number, groups?: OrderGroups): number {
-  const names = effectiveOrder(ix, itemId, groups).reduce((n, g) => n + g.characters.length, 0);
-  return ix.snapshot.settings.perRival * Math.max(0, names - 1);
+  return ix.snapshot.settings.perRival * Math.max(0, nameCount(ix, itemId, groups) - 1);
 }
 
 /** Frozen on a received item at import. */
@@ -53,7 +52,7 @@ export function fairness(ix: Index, override?: { itemId: number; groups: OrderGr
     for (const c of ix.activeChars) if (raiderDemand(ix, it, c).demand > 0) rows.get(nameKey(c.name))!.wants++;
     const groups = override?.itemId === it.itemId ? override.groups : undefined;
     const order = effectiveOrder(ix, it.itemId, groups);
-    const names = order.reduce((n, g) => n + g.characters.length, 0);
+    const names = nameCount(ix, it.itemId, groups);
     const cw = contentionWeight(ix, it.itemId, groups);
     for (const g of order) {
       const value = cw * positionWeight(g.position, g.characters.length, s);

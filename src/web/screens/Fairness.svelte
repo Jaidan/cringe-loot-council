@@ -62,7 +62,7 @@
       <section class="panel">
         <div class="kicker">Selected{ahead.has(sel.name) ? ' · ahead' : behind.has(sel.name) ? ' · behind' : ''}</div>
         <h2 class={`cls-${ix.char(sel.name)?.class ?? ''}`} style="font-size:22px;margin:4px 0 12px">{sel.name}</h2>
-        <p class="muted" style="font-size:14px">Wants {sel.wants} contested items · on {sel.positions.length} loot orders · received {sel.received}.</p>
+        <p class="muted" style="font-size:14px">Wants {sel.wants} items · on {sel.positions.length} loot orders · received {sel.received}.</p>
         <ul class="positions">
           {#each [...sel.positions].sort((a, b) => b.value - a.value) as p (p.itemId)}
             <li>

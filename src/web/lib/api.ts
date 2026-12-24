@@ -1,5 +1,5 @@
 import type { ChecklistItem } from '../../core/export/tmbChecklist';
-import type { Contested, Item, OrderGroups, Settings, Snapshot, StepKind } from '../../core/types';
+import type { Item, OrderGroups, Settings, Snapshot, StepKind } from '../../core/types';
 
 export interface Me { officer: boolean; who: string | null; authError?: string; authMode: 'lyporp' | 'access' | 'passphrase'; loginUrl: string | null }
 export interface ImportResult { summary: string[]; errors: string[] }
@@ -30,7 +30,7 @@ export const api = {
   login: (name: string, passphrase: string) => call<{ officer: boolean; who: string }>('POST', 'login', { name, passphrase }),
   logout: () => call('POST', 'logout', {}),
   saveOrder: (itemId: number, groups: OrderGroups, version: number) => call<{ version: number }>('PUT', `orders/${itemId}`, { groups, version }),
-  saveDecision: (itemId: number, contested: Contested, note: string | null, version: number) => call<{ version: number }>('PUT', `decisions/${itemId}`, { contested, note, version }),
+  saveNote: (itemId: number, note: string | null, version: number) => call<{ version: number }>('PUT', `decisions/${itemId}`, { note, version }),
   saveCharacter: (name: string, patch: { simProfile?: string | null; active?: boolean }) => call('PUT', `characters/${encodeURIComponent(name)}`, patch),
   saveSettings: (settings: Partial<Settings>, version: number) => call<{ settings: Settings; version: number }>('PUT', 'settings', { settings, version }),
   saveItem: (item: Partial<Item> & { itemId: number }) => call<Item>('PUT', `items/${item.itemId}`, item),

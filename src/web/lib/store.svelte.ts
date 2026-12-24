@@ -1,6 +1,6 @@
 import { fairness } from '../../core/fairness';
 import { buildIndex } from '../../core/index';
-import type { Contested, OrderGroups, Settings, Snapshot } from '../../core/types';
+import type { OrderGroups, Settings, Snapshot } from '../../core/types';
 import { api, ApiError, type Me } from './api';
 
 class Store {
@@ -56,13 +56,7 @@ class Store {
   }
 
   saveOrder(itemId: number, groups: OrderGroups) { return this.write(() => api.saveOrder(itemId, groups, this.version(itemId)), 'Loot order saved'); }
-  /** Fields left out of the patch are read from the snapshot when the write's turn comes, so queued writes never revert each other. */
-  saveDecision(itemId: number, patch: { contested?: Contested; note?: string | null }) {
-    return this.write(() => {
-      const d = this.snapshot?.decisions.find((x) => x.itemId === itemId);
-      return api.saveDecision(itemId, patch.contested ?? d?.contested ?? 'auto', patch.note !== undefined ? patch.note : d?.note ?? null, this.version(itemId));
-    });
-  }
+  saveNote(itemId: number, note: string | null) { return this.write(() => api.saveNote(itemId, note, this.version(itemId))); }
   saveCharacter(name: string, patch: { simProfile?: string | null; active?: boolean }) { return this.write(() => api.saveCharacter(name, patch)); }
   saveSettings(patch: Partial<Settings>) { return this.write(() => api.saveSettings(patch, this.snapshot?.settingsVersion ?? 0), 'Settings saved'); }
 }

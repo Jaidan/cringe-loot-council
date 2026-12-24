@@ -43,3 +43,8 @@ export function effectiveOrder(ix: Index, itemId: number, groups?: OrderGroups):
   const deduped = kept.map((g) => g.filter((n) => { const k = nameKey(n); if (seen.has(k)) return false; seen.add(k); return true; }));
   return rank(deduped);
 }
+
+/** Raiders on the item's effective order. */
+export function nameCount(ix: Index, itemId: number, groups?: OrderGroups): number {
+  return effectiveOrder(ix, itemId, groups).reduce((n, g) => n + g.characters.length, 0);
+}

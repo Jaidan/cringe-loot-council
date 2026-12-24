@@ -53,12 +53,13 @@ describe('guards', () => {
 });
 
 describe('orders and decisions', () => {
-  test('save, version bump, auto→yes, conflict', async () => {
+  test('save, version bump, conflict', async () => {
     const ok = await put('/api/orders/1', { groups: [['A'], ['B']], version: 0 }, cookie);
     expect(ok.status).toBe(200);
     expect(await ok.json()).toEqual({ version: 1 });
     const s = await state(cookie);
-    expect(s.decisions).toEqual([{ itemId: 1, contested: 'yes', note: null, version: 1 }]);
+    expect(s.decisions).toEqual([{ itemId: 1, note: null, version: 1 }]);
+    expect(await env.DB.prepare('SELECT contested FROM decisions WHERE item_id = 1').first()).toEqual({ contested: 'auto' });
     expect(s.orders.map((o: any) => [o.character, o.position])).toEqual([['A', 1], ['B', 2]]);
 
     const stale = await put('/api/orders/1', { groups: [['B']], version: 0 }, cookie);
@@ -70,10 +71,13 @@ describe('orders and decisions', () => {
     expect((await put('/api/orders/1', { groups: [['A'], ['a']], version: 1 }, cookie)).status).toBe(400);
   });
   test('notes hidden from anonymous viewers', async () => {
+    // A page left open across the deploy still sends `contested`; it is ignored.
     const r = await put('/api/decisions/1', { contested: 'yes', note: 'hunters first', version: 1 }, cookie);
     expect(r.status).toBe(200);
     expect((await state(cookie)).decisions[0].note).toBe('hunters first');
     expect((await state()).decisions[0].note).toBeNull();
+    expect(await env.DB.prepare('SELECT contested FROM decisions WHERE item_id = 1').first()).toEqual({ contested: 'auto' });
+    expect((await put('/api/decisions/1', { note: 'hunters first', version: 2 }, cookie)).status).toBe(200);
   });
   test('audit log names the officer', async () => {
     const rows = (await env.DB.prepare('SELECT who, action FROM audit_log ORDER BY id').all()).results;
@@ -161,7 +165,7 @@ describe('validation hardening', () => {
   test('decision/order/tick ids must be real items', async () => {
     const dec = (await env.DB.prepare('SELECT COUNT(*) AS n FROM decisions').first<{ n: number }>())!.n;
     for (const id of ['abc', '999', '0', '-1']) {
-      expect((await put(`/api/decisions/${id}`, { contested: 'yes', note: null, version: 0 }, cookie)).status).toBe(400);
+      expect((await put(`/api/decisions/${id}`, { note: null, version: 0 }, cookie)).status).toBe(400);
       expect((await put(`/api/orders/${id}`, { groups: [['A']], version: 0 }, cookie)).status).toBe(400);
     }
     expect((await put('/api/ticks', { itemId: 999, kind: 'add', character: 'A', targetPosition: 1, ticked: true }, cookie)).status).toBe(400);

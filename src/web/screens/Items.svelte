@@ -1,10 +1,11 @@
 <script lang="ts">
   import { inRaid } from '../../core/index';
-  import { contestedScore, effectiveContested, needsDiscussion, wants } from '../../core/score';
+  import { nameCount } from '../../core/positions';
+  import { demandScore, needsDiscussion, wants } from '../../core/score';
   import { store } from '../lib/store.svelte';
   import ItemDrawer from './ItemDrawer.svelte';
 
-  type Filter = 'all' | 'contested' | 'discussion' | 'undecided';
+  type Filter = 'all' | 'discussion' | 'noorder';
   let filter = $state<Filter>('all');
   let boss = $state('all');
   let q = $state('');
@@ -14,21 +15,20 @@
     const ix = store.ix!;
     return ix.snapshot.items.filter((i) => inRaid(ix, i)).map((item) => ({
       item,
-      score: contestedScore(ix, item),
+      score: demandScore(ix, item),
       want: wants(ix, item).length,
-      contested: effectiveContested(ix, item),
       discussion: needsDiscussion(ix, item),
-      undecided: (ix.decision(item.itemId)?.contested ?? 'auto') === 'auto',
+      saved: ix.orderOf(item.itemId).length > 0,
+      names: nameCount(ix, item.itemId),
     }));
   });
   const counts = $derived({
-    contested: rows.filter((r) => r.contested).length,
     discussion: rows.filter((r) => r.discussion).length,
-    undecided: rows.filter((r) => r.undecided).length,
+    noOrder: rows.filter((r) => !r.saved).length,
   });
   const bosses = $derived([...new Set(rows.map((r) => r.item.boss))]);
   const visible = $derived(rows.filter((r) =>
-    (filter === 'all' || (filter === 'contested' && r.contested) || (filter === 'discussion' && r.discussion) || (filter === 'undecided' && r.undecided)) &&
+    (filter === 'all' || (filter === 'discussion' && r.discussion) || (filter === 'noorder' && !r.saved)) &&
     (boss === 'all' || r.item.boss === boss) &&
     (!q || r.item.name.toLowerCase().includes(q.toLowerCase()))));
   const groups = $derived(bosses
@@ -49,9 +49,8 @@
       <label class="muted">Boss
         <select bind:value={boss}><option value="all">All bosses</option>{#each bosses as b}<option value={b}>{b}</option>{/each}</select>
       </label>
-      <button class="chip" aria-pressed={filter === 'contested'} onclick={() => toggle('contested')}>Contested · {counts.contested}</button>
       <button class="chip" aria-pressed={filter === 'discussion'} onclick={() => toggle('discussion')}>Needs discussion · {counts.discussion}</button>
-      <button class="chip" aria-pressed={filter === 'undecided'} onclick={() => toggle('undecided')}>Undecided · {counts.undecided}</button>
+      <button class="chip" aria-pressed={filter === 'noorder'} onclick={() => toggle('noorder')}>No loot order · {counts.noOrder}</button>
       <input type="search" aria-label="Search items" placeholder="Search items" bind:value={q} class="search">
     </div>
 
@@ -63,8 +62,9 @@
       <div class="tablebox">
         <table class="t">
           <thead><tr>
-            <th scope="col" style="width:44%">Item</th><th scope="col" style="width:20%">Slot</th>
-            <th scope="col" style="width:26%">Demand</th><th scope="col" style="width:10%">Want</th>
+            <th scope="col" style="width:40%">Item</th><th scope="col" style="width:18%">Slot</th>
+            <th scope="col" style="width:24%">Demand</th><th scope="col" style="width:8%">Want</th>
+            <th scope="col" style="width:10%">Order</th>
           </tr></thead>
           <tbody>
             {#each g.rows as r (r.item.itemId)}
@@ -76,6 +76,7 @@
                 <td class="muted">{slotText(r.item)}</td>
                 <td><div class="demand"><div class="bar"><span style={`width:${barWidth(r.score)}%;background:${barColor(r.score)}`}></span></div><span class="num">{r.score.toFixed(1)}</span></div></td>
                 <td class="num">{r.want}</td>
+                <td class="num">{r.saved ? r.names : '—'}</td>
               </tr>
             {/each}
           </tbody>

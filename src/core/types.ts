@@ -1,6 +1,5 @@
 export type Rating = 'need' | 'if_free' | 'pass';
 export type Metric = 'dps' | 'tps';
-export type Contested = 'yes' | 'no' | 'auto';
 
 export interface Item {
   itemId: number;
@@ -26,7 +25,7 @@ export interface Character {
 export interface SimResult { simProfile: string; itemId: number; rating: Rating; gain: number; metric: Metric }
 export interface WishlistEntry { character: string; itemId: number; rank: number; isOffspec: boolean }
 export interface Received { character: string; itemId: number; receivedAt: string; awardWeight: number }
-export interface Decision { itemId: number; contested: Contested; note: string | null; version: number }
+export interface Decision { itemId: number; note: string | null; version: number }
 export interface OrderEntry { itemId: number; position: number; character: string }
 export interface TmbPrio { itemId: number; character: string; rank: number; isReceived: boolean }
 export type StepKind = 'add' | 'move' | 'remove';

@@ -33,13 +33,13 @@
   <h1 style="margin:4px 0 16px">Exports</h1>
   <section class="panel" style="margin-bottom:16px">
     <h2>Gargul</h2>
-    <p class="muted">Contested items only, received raiders left out. In game: <code>/gl tmb</code>, paste, Import.</p>
+    <p class="muted">Every saved loot order, received raiders left out. In game: <code>/gl tmb</code>, paste, Import.</p>
     <textarea readonly rows="8" style="width:100%;font-family:var(--font-num)" aria-label="Gargul import text">{gargul}</textarea>
     <button class="btn" onclick={copy} disabled={!gargul}>Copy</button>
   </section>
   <section class="panel" style="margin-bottom:16px">
     <h2>Spreadsheet</h2>
-    <p><a href={api.exportUrl('items.csv')}>items.csv</a> (every drop, contested TRUE/FALSE) · <a href={api.exportUrl('priority.csv')}>priority.csv</a> (loot orders)</p>
+    <p><a href={api.exportUrl('items.csv')}>items.csv</a> (every drop, with the number of names on its order) · <a href={api.exportUrl('priority.csv')}>priority.csv</a> (loot orders)</p>
   </section>
   <section class="panel">
     <h2>TMB checklist <span class="muted" style="font-weight:500">· {remaining} steps left</span></h2>

@@ -6,7 +6,7 @@ beforeAll(async () => {
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO items (item_id,name,raid,boss,updated_at) VALUES (10,'Dreampiercer','Hyjal Summit','Bandalar','x')`),
     env.DB.prepare(`INSERT INTO characters (name,class,updated_at) VALUES ('A','warrior','x'),('B','hunter','x')`),
-    env.DB.prepare(`INSERT INTO decisions (item_id,contested,version) VALUES (10,'yes',1)`),
+    env.DB.prepare(`INSERT INTO decisions (item_id,version) VALUES (10,1)`),
     env.DB.prepare(`INSERT INTO loot_order (item_id,position,character) VALUES (10,1,'A'),(10,1,'B')`),
   ]);
 });

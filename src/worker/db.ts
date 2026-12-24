@@ -1,5 +1,5 @@
 import { mergeSettings } from '../core/settings';
-import type { Character, ChecklistTick, Contested, Item, OrderEntry, Received, Snapshot, TmbPrio, WishlistEntry } from '../core/types';
+import type { Character, ChecklistTick, Item, OrderEntry, Received, Snapshot, TmbPrio, WishlistEntry } from '../core/types';
 
 const MAX_PARAMS = 100;
 
@@ -39,7 +39,7 @@ export async function loadSnapshot(db: D1Database): Promise<Snapshot> {
     simResults: rows(sims).map((r) => ({ simProfile: r.sim_profile, itemId: r.item_id, rating: r.rating, gain: r.gain, metric: r.metric })),
     wishlist: rows(wl).map((r): WishlistEntry => ({ character: r.character, itemId: r.item_id, rank: r.rank, isOffspec: !!r.is_offspec })),
     received: rows(rec).map((r): Received => ({ character: r.character, itemId: r.item_id, receivedAt: r.received_at, awardWeight: r.award_weight })),
-    decisions: rows(dec).map((r) => ({ itemId: r.item_id, contested: r.contested as Contested, note: r.note, version: r.version })),
+    decisions: rows(dec).map((r) => ({ itemId: r.item_id, note: r.note, version: r.version })),
     orders: rows(ord).map((r): OrderEntry => ({ itemId: r.item_id, position: r.position, character: r.character })),
     tmbPrios: rows(prios).map((r): TmbPrio => ({ itemId: r.item_id, character: r.character, rank: r.rank, isReceived: !!r.is_received })),
     ticks: rows(ticks).map((r): ChecklistTick => ({ itemId: r.item_id, kind: r.kind, character: r.character, targetPosition: r.target_position === 0 ? null : r.target_position })),
@@ -95,8 +95,8 @@ export async function bumpDecisionVersion(db: D1Database, itemId: number, expect
   return (r.meta.changes ?? 0) === 1;
 }
 
-export function setDecisionStmt(db: D1Database, itemId: number, contested: Contested, note: string | null) {
-  return db.prepare('UPDATE decisions SET contested = ?, note = ? WHERE item_id = ?').bind(contested, note, itemId);
+export function setNoteStmt(db: D1Database, itemId: number, note: string | null) {
+  return db.prepare('UPDATE decisions SET note = ? WHERE item_id = ?').bind(note, itemId);
 }
 
 export function replaceOrderStmts(db: D1Database, itemId: number, entries: OrderEntry[]) {

@@ -2,7 +2,6 @@ import type { Index } from './index';
 import type { Character, Item, SimResult, WishlistEntry } from './types';
 
 export interface Demand { character: Character; demand: number; sim?: SimResult; wish?: WishlistEntry }
-export type Suggestion = 'contested' | 'borderline' | 'uncontested';
 
 const RATING_RANK = { pass: 0, if_free: 1, need: 2 } as const;
 
@@ -33,23 +32,8 @@ export function wants(ix: Index, it: Item): Demand[] {
     .sort((a, b) => b.demand - a.demand || (b.sim?.gain ?? 0) - (a.sim?.gain ?? 0) || a.character.name.localeCompare(b.character.name));
 }
 
-export function contestedScore(ix: Index, it: Item): number {
+export function demandScore(ix: Index, it: Item): number {
   return ix.activeChars.reduce((sum, c) => sum + raiderDemand(ix, it, c).demand, 0);
-}
-
-export function suggestion(ix: Index, it: Item): Suggestion {
-  const s = ix.snapshot.settings;
-  const score = contestedScore(ix, it);
-  if (score >= s.demandHigh) return 'contested';
-  if (score <= s.demandLow) return 'uncontested';
-  return 'borderline';
-}
-
-export function effectiveContested(ix: Index, it: Item): boolean {
-  const d = ix.decision(it.itemId);
-  if (d?.contested === 'yes') return true;
-  if (d?.contested === 'no') return false;
-  return suggestion(ix, it) === 'contested';
 }
 
 export function needsDiscussion(ix: Index, it: Item): boolean {
