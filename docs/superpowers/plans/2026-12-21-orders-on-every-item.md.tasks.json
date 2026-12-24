@@ -4,7 +4,7 @@
     {
       "id": 1,
       "subject": "Task 1: Settings: raid list and demand names",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Settings hold a list of raids and use `demandHigh`/`demandLow`, with previously saved values carried over.\n\n**Files:**\n- Modify: `src/core/types.ts`, `src/core/settings.ts`, `src/core/index.ts`, `src/core/score.ts`, `src/core/fairness.ts`, `src/worker/routes/edits.ts`\n- Modify: `src/web/screens/Settings.svelte`, `Items.svelte`, `Fairness.svelte`, `Imports.svelte`\n- Test: create `tests/core/settings.test.ts`; modify `tests/worker/api.test.ts`, `tests/core/index.test.ts` if it uses `raid`\n\n**Acceptance Criteria:**\n- [ ] A saved `{raid, contestedAt, uncontestedAt}` loads as `raids: [raid]`, `demandHigh`, `demandLow`\n- [ ] Defaults cover Hyjal Summit and Onyxia's Lair; Barrow Deeps is out\n- [ ] The Worker rejects an empty or malformed `raids`, and the old key names\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/settings.test.ts` \u2192 pass, then all three checks",
       "metadata": {
         "files": [
@@ -160,5 +160,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-21T00:00:00Z"
+  "lastUpdated": "2026-12-24T09:21:52Z"
 }
