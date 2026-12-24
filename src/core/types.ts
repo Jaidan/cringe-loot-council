@@ -33,11 +33,11 @@ export type StepKind = 'add' | 'move' | 'remove';
 export interface ChecklistTick { itemId: number; kind: StepKind; character: string; targetPosition: number | null }
 
 export interface Settings {
-  raid: string;
+  raids: string[];
   raidGroupName: string;
   simNeed: number; simIfFree: number;
   wlTop: number; wlMid: number; wlLow: number; wlOffspec: number;
-  contestedAt: number; uncontestedAt: number;
+  demandHigh: number; demandLow: number;
   weightCap: number; weightFloor: number;
   pos1: number; pos2: number; pos3: number; posRest: number;
   aheadAt: number; behindAt: number;

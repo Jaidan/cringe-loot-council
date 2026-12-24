@@ -40,8 +40,8 @@ export function contestedScore(ix: Index, it: Item): number {
 export function suggestion(ix: Index, it: Item): Suggestion {
   const s = ix.snapshot.settings;
   const score = contestedScore(ix, it);
-  if (score >= s.contestedAt) return 'contested';
-  if (score <= s.uncontestedAt) return 'uncontested';
+  if (score >= s.demandHigh) return 'contested';
+  if (score <= s.demandLow) return 'uncontested';
   return 'borderline';
 }
 

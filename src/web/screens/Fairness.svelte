@@ -26,7 +26,7 @@
 
 <div class="layout">
   <main>
-    <div class="kicker">{settings.raid} · {ix.activeChars.length} raiders</div>
+    <div class="kicker">{settings.raids.join(' + ')} · {ix.activeChars.length} raiders</div>
     <h1 style="margin:4px 0 16px">Fairness</h1>
     <div class="tiles">
       <div class="panel"><div class="kicker">Roster average</div><div class="num big" style="color:var(--gold)">{report.average.toFixed(2)}</div></div>

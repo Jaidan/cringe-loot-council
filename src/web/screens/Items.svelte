@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { inRaid } from '../../core/index';
   import { contestedScore, effectiveContested, needsDiscussion, wants } from '../../core/score';
   import { store } from '../lib/store.svelte';
   import ItemDrawer from './ItemDrawer.svelte';
@@ -11,7 +12,7 @@
   const settings = $derived(store.snapshot!.settings);
   const rows = $derived.by(() => {
     const ix = store.ix!;
-    return ix.snapshot.items.filter((i) => i.raid === settings.raid).map((item) => ({
+    return ix.snapshot.items.filter((i) => inRaid(ix, i)).map((item) => ({
       item,
       score: contestedScore(ix, item),
       want: wants(ix, item).length,
@@ -34,15 +35,15 @@
     .map((b) => ({ boss: b, rows: visible.filter((r) => r.item.boss === b).sort((x, y) => y.score - x.score) }))
     .filter((g) => g.rows.length > 0));
 
-  const barColor = (score: number) => (score >= settings.contestedAt ? 'var(--gold)' : score <= settings.uncontestedAt ? 'var(--ok)' : 'var(--warn)');
-  const barWidth = (score: number) => Math.min(100, (score / (settings.contestedAt * 2)) * 100);
+  const barColor = (score: number) => (score >= settings.demandHigh ? 'var(--gold)' : score <= settings.demandLow ? 'var(--ok)' : 'var(--warn)');
+  const barWidth = (score: number) => Math.min(100, (score / (settings.demandHigh * 2)) * 100);
   const slotText = (i: { slot: string | null; armorType: string | null }) => [i.slot, i.armorType].filter(Boolean).join(' · ') || '—';
   const toggle = (f: Filter) => (filter = filter === f ? 'all' : f);
 </script>
 
 <div class="layout">
   <main>
-    <div class="kicker">{settings.raid}{settings.raidGroupName ? ` · ${settings.raidGroupName}` : ''}</div>
+    <div class="kicker">{settings.raids.join(' + ')}{settings.raidGroupName ? ` · ${settings.raidGroupName}` : ''}</div>
     <h1 style="margin: 4px 0 16px">Items</h1>
     <div class="filters">
       <label class="muted">Boss

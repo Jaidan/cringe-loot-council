@@ -23,7 +23,7 @@ export function positionWeight(position: number, tieSize: number, s: Settings): 
 
 export function contentionWeight(ix: Index, it: Item): number {
   const s = ix.snapshot.settings;
-  return Math.min(s.weightCap, Math.max(s.weightFloor, contestedScore(ix, it) / s.contestedAt));
+  return Math.min(s.weightCap, Math.max(s.weightFloor, contestedScore(ix, it) / s.demandHigh));
 }
 
 export function fairness(ix: Index, override?: { itemId: number; groups: OrderGroups }): FairnessReport {

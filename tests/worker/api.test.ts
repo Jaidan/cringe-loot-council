@@ -96,14 +96,14 @@ describe('other edits', () => {
     expect((await env.DB.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE action='settings.save'`).first<{ n: number }>())!.n).toBe(1);
   });
   test('settings reject zero/negative values', async () => {
-    for (const bad of [{ contestedAt: 0 }, { weightCap: 0 }, { contestedAt: -1 }, { weightCap: -2 }, { pos3: -0.1 }, { aheadAt: -5 }]) {
+    for (const bad of [{ demandHigh: 0 }, { weightCap: 0 }, { demandHigh: -1 }, { weightCap: -2 }, { pos3: -0.1 }, { aheadAt: -5 }]) {
       expect((await put('/api/settings', { settings: bad, version: 1 }, cookie)).status).toBe(400);
     }
     const s = await state();
-    expect([s.settings.contestedAt, s.settings.weightCap, s.settingsVersion]).toEqual([3, 2, 1]);
+    expect([s.settings.demandHigh, s.settings.weightCap, s.settingsVersion]).toEqual([3, 2, 1]);
   });
   test('settings reject wrong types and unknown keys', async () => {
-    for (const bad of [{ pos1: 'x' }, { pos1: null }, { nope: 1 }, { raid: 5 }, { raidGroupName: null }]) {
+    for (const bad of [{ pos1: 'x' }, { pos1: null }, { nope: 1 }, { raid: 'Hyjal Summit' }, { contestedAt: 3 }, { raids: [] }, { raids: [''] }, { raids: 'Hyjal Summit' }, { raidGroupName: null }]) {
       expect((await put('/api/settings', { settings: bad, version: 1 }, cookie)).status).toBe(400);
     }
     const s = await state();

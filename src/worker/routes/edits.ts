@@ -1,6 +1,6 @@
 import { nameKey } from '../../core/names';
 import { entriesFromGroups, groupsFromEntries } from '../../core/positions';
-import { DEFAULT_SETTINGS, mergeSettings } from '../../core/settings';
+import { DEFAULT_SETTINGS, isRaidList, mergeSettings } from '../../core/settings';
 import { SIM_PROFILES } from '../../core/specMap';
 import type { Contested, Item, OrderGroups, StepKind } from '../../core/types';
 import { BadRequest, newApp, officerName } from '../app';
@@ -99,11 +99,15 @@ editRoutes.put('/settings', async (c) => {
   if (!body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings) || !Number.isInteger(body.version)) throw new BadRequest('Expected { settings, version }');
   for (const [k, v] of Object.entries(body.settings)) {
     if (!Object.hasOwn(DEFAULT_SETTINGS, k)) throw new BadRequest(`Unknown setting: ${k}`);
+    if (k === 'raids') {
+      if (!isRaidList(v)) throw new BadRequest('raids must be a list with at least one raid');
+      continue;
+    }
     const expected = typeof DEFAULT_SETTINGS[k as keyof typeof DEFAULT_SETTINGS];
     if (typeof v !== expected) throw new BadRequest(`${k} must be a ${expected === 'number' ? 'number' : 'string'}`);
     if (typeof v !== 'number') continue;
     if (!Number.isFinite(v) || v < 0) throw new BadRequest(`${k} must not be negative`);
-    if ((k === 'contestedAt' || k === 'weightCap') && v <= 0) throw new BadRequest(`${k} must be greater than zero`);
+    if ((k === 'demandHigh' || k === 'weightCap') && v <= 0) throw new BadRequest(`${k} must be greater than zero`);
   }
   const s = await loadSnapshot(c.env.DB);
   const next = mergeSettings({ ...s.settings, ...body.settings });

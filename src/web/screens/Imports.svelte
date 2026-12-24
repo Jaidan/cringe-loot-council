@@ -36,19 +36,23 @@
   async function fetchSims() { cards.sims = { ...blank('lyporp-fetch') }; await preview('sims'); }
 
   let item = $state({ itemId: '', name: '', boss: '', slot: '', armorType: '' });
-  let itemRaid = $state<string | null>(null); // raid of the existing item being edited, kept as is
+  const raids = $derived(store.snapshot!.settings.raids);
+  let itemRaid = $state(store.snapshot!.settings.raids[0]!);
+  const raidOptions = $derived([...new Set([...raids, itemRaid])]);
   function prefillItem() {
     const found = store.snapshot?.items.find((i) => i.itemId === Number(item.itemId));
-    itemRaid = found?.raid ?? null;
-    if (found) item = { itemId: item.itemId, name: found.name, boss: found.boss, slot: found.slot ?? '', armorType: found.armorType ?? '' };
+    if (found) {
+      itemRaid = found.raid;
+      item = { itemId: item.itemId, name: found.name, boss: found.boss, slot: found.slot ?? '', armorType: found.armorType ?? '' };
+    }
   }
   async function saveItem(e: SubmitEvent) {
     e.preventDefault();
     try {
-      await api.saveItem({ itemId: Number(item.itemId), name: item.name, boss: item.boss, raid: itemRaid ?? store.snapshot!.settings.raid, slot: item.slot || null, armorType: item.armorType || null });
+      await api.saveItem({ itemId: Number(item.itemId), name: item.name, boss: item.boss, raid: itemRaid, slot: item.slot || null, armorType: item.armorType || null });
       store.say(`Saved ${item.name}`);
       item = { itemId: '', name: '', boss: '', slot: '', armorType: '' };
-      itemRaid = null;
+      itemRaid = raids[0]!;
       await store.load();
     } catch (err) { store.say((err as Error).message); }
   }
@@ -97,6 +101,7 @@
         <label>Item id<input required inputmode="numeric" pattern="[0-9]+" bind:value={item.itemId} oninput={prefillItem}></label>
         <label>Name<input required bind:value={item.name}></label>
         <label>Boss<input required bind:value={item.boss}></label>
+        <label>Raid<select bind:value={itemRaid}>{#each raidOptions as r}<option value={r}>{r}</option>{/each}</select></label>
         <label>Slot<input bind:value={item.slot} placeholder="e.g. Neck"></label>
         <label>Armor<input bind:value={item.armorType} placeholder="e.g. plate"></label>
         <button class="btn">Save item</button>
