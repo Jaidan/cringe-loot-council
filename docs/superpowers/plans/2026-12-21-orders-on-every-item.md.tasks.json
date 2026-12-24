@@ -30,7 +30,7 @@
     {
       "id": 2,
       "subject": "Task 2: Slot rule and token slots",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** A pure function that picks which of a raider's items count, and slots on tier tokens.\n\n**Files:**\n- Create: `src/core/slots.ts`, `tests/core/slots.test.ts`\n- Modify: `src/core/imports.ts` (`planSims`), `tests/core/imports.test.ts`\n\n**Acceptance Criteria:**\n- [ ] A two-hander and a one-hand set never both count\n- [ ] Two rings and trinkets count, one of everything else; items with no slot always count\n- [ ] Received items are never worth less than their sum in a slot\n- [ ] A token with no slot takes its piece's slot, even when it was mapped by an earlier import; hand-edited tokens are untouched\n\n**Verify:** `npx vitest run --config vitest.config.ts tests/core/slots.test.ts tests/core/imports.test.ts` \u2192 pass",
       "metadata": {
         "files": [
@@ -160,5 +160,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-24T09:21:52Z"
+  "lastUpdated": "2026-12-24T09:24:54Z"
 }
