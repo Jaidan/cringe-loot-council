@@ -81,10 +81,13 @@ export function planSims(current: Snapshot, parsed: ParsedSims): Plan<{ profiles
     if (info.token) {
       const tokenId = byName.get(info.token.toLowerCase());
       const tok = tokenId !== undefined ? byId.get(tokenId) : undefined;
-      if (tok && !tok.isManual && !(tok.tokenFor ?? []).includes(info.itemId)) {
-        tok.tokenFor = [...(tok.tokenFor ?? []), info.itemId];
-        changed.add(tok.itemId);
-        tokens++;
+      if (tok && !tok.isManual) {
+        if (!(tok.tokenFor ?? []).includes(info.itemId)) {
+          tok.tokenFor = [...(tok.tokenFor ?? []), info.itemId];
+          changed.add(tok.itemId);
+          tokens++;
+        }
+        if (tok.slot === null && info.slot) { tok.slot = info.slot; changed.add(tok.itemId); }
       }
     }
   }

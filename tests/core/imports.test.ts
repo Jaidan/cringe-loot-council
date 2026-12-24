@@ -78,9 +78,15 @@ describe('planSims', () => {
     expect(plan.apply.profiles).toEqual(['warrior-fury']);
     expect(plan.apply.simResults.length).toBe(2);
     const by = Object.fromEntries(plan.apply.itemUpdates.map((i) => [i.itemId, i]));
-    expect(by[500]!.tokenFor).toEqual([280903]);
+    expect(by[500]).toMatchObject({ tokenFor: [280903], slot: 'Shoulder' });
     expect(by[278933]).toMatchObject({ slot: 'Neck', ilvl: 68 });
     expect(by[7]).toBeUndefined();
     expect(plan.summary).toEqual(['2 sim results for 1 specs', '1 items got slot details', '1 tier tokens mapped']);
+  });
+
+  test('an already mapped token still gets its slot, a hand-edited one does not', () => {
+    const info = (itemId: number, token: string) => ({ itemId, name: 'Piece', slot: 'Shoulder', armorType: 'plate', ilvl: 70, token, boss: null, raid: null });
+    const plan = planSims(snap({ items: [item(500, 'Tok', { tokenFor: [11] }), item(501, 'Mine', { tokenFor: [12], isManual: true })] }), { results: [], itemInfo: [info(11, 'Tok'), info(12, 'Mine')], errors: [] });
+    expect(plan.apply.itemUpdates.map((i) => [i.itemId, i.slot, i.tokenFor])).toEqual([[500, 'Shoulder', [11]]]);
   });
 });
